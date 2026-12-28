@@ -68,7 +68,7 @@
 
   function recolor(el) {
     if (!(el instanceof HTMLElement)) return;
-    if (el.closest('[data-wu="composer"], [data-wu="life"], [data-wu="zoom"], [data-wu="subtitle"], [data-wu="status"]')) return;
+    if (el.closest('#waifu-avatar-switcher, [data-wu="composer"], [data-wu="life"], [data-wu="zoom"], [data-wu="subtitle"], [data-wu="status"]')) return;
     if (el.matches('canvas, img, video, svg, script, style')) return;
     const cls = el.getAttribute('class') || '';
     const inline = el.getAttribute('style') || '';
@@ -157,6 +157,293 @@
   let lifeInitial = null;
   let lifeMoved = false;
 
+  // Avatar switcher lives only inside Settings -> General -> Character.
+  let avatarUI = null;
+  let avatarCustomOpen = false;
+  let avatarLocalError = '';
+  const presetLabels = new Set(['Preset karakter', 'Character Preset', '角色预设']);
+
+  function createAvatarUI() {
+    const el = document.createElement('div');
+    el.id = 'waifu-avatar-switcher';
+    el.innerHTML = `
+      <div class="wu-avatar-label" id="wu-avatar-label">Mode Avatar</div>
+      <div class="wu-avatar-options" role="group" aria-labelledby="wu-avatar-label">
+        <button type="button" data-avatar-mode="citlali" aria-pressed="false">Citlali 3D</button>
+        <button type="button" data-avatar-mode="live2d" aria-pressed="false">Live2D (Mili)</button>
+        <button type="button" data-avatar-mode="custom" aria-pressed="false">3D Custom (.glb)</button>
+      </div>
+      <div class="wu-avatar-custom" hidden>
+        <button type="button" class="wu-avatar-file">Pilih file .glb</button>
+        <input type="file" class="wu-avatar-input-file" accept=".glb,.gltf" hidden>
+        <div class="wu-avatar-url-row">
+          <input type="text" inputmode="url" class="wu-avatar-url" placeholder="URL model .glb" aria-label="URL model 3D custom" autocomplete="off" spellcheck="false">
+          <button type="button" class="wu-avatar-load">Muat</button>
+        </div>
+      </div>
+      <div class="wu-avatar-status" role="status" aria-live="polite"></div>`;
+
+    const file = $('.wu-avatar-input-file', el);
+    const url = $('.wu-avatar-url', el);
+    const controller = () => window.__citlaliAvatar;
+
+    for (const button of $$('[data-avatar-mode]', el)) {
+      button.addEventListener('click', () => {
+        const c = controller();
+        if (!c) return;
+        avatarLocalError = '';
+        const mode = button.dataset.avatarMode;
+        if (mode === 'custom') {
+          avatarCustomOpen = true;
+          const state = c.getState();
+          if (state.hasCustom && c.getMode() !== 'custom') c.setMode('custom');
+        } else {
+          avatarCustomOpen = false;
+          c.setMode(mode);
+        }
+        updateAvatarUI();
+      });
+    }
+    $('.wu-avatar-file', el).addEventListener('click', () => file.click());
+    file.addEventListener('change', () => {
+      const selected = file.files && file.files[0];
+      file.value = '';
+      if (!selected) return;
+      avatarLocalError = '';
+      if (!/\.(glb|gltf)$/i.test(selected.name)) {
+        avatarLocalError = 'Pilih file dengan ekstensi .glb atau .gltf.';
+        updateAvatarUI();
+        return;
+      }
+      const c = controller();
+      if (!c) return;
+      url.value = '';
+      c.setMode('custom', { url: URL.createObjectURL(selected), name: selected.name, ownedBlob: true });
+      updateAvatarUI();
+    });
+    const loadURL = () => {
+      const c = controller();
+      if (!c) return;
+      const value = url.value.trim();
+      avatarLocalError = '';
+      if (!value) {
+        avatarLocalError = 'Masukkan URL model 3D terlebih dahulu.';
+        updateAvatarUI();
+        return;
+      }
+      c.setMode('custom', { url: value });
+      updateAvatarUI();
+    };
+    $('.wu-avatar-load', el).addEventListener('click', loadURL);
+    url.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        loadURL();
+      }
+    });
+    if (window.__citlaliAvatar) url.value = window.__citlaliAvatar.getState().customUrl;
+    return el;
+  }
+
+  function updateAvatarUI() {
+    if (!avatarUI) return;
+    const c = window.__citlaliAvatar;
+    const state = c ? c.getState() : null;
+    const mode = state ? (state.pendingMode || state.mode) : 'citlali';
+    const selected = avatarCustomOpen ? 'custom' : mode;
+    for (const b of $$('[data-avatar-mode]', avatarUI)) {
+      const pressed = String(b.dataset.avatarMode === selected);
+      if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed);
+      if (b.disabled !== !c) b.disabled = !c;
+    }
+    const custom = $('.wu-avatar-custom', avatarUI);
+    const hide = selected !== 'custom';
+    if (custom.hidden !== hide) custom.hidden = hide;
+
+    let text = 'Avatar belum siap.';
+    const error = avatarLocalError || (state && state.error);
+    if (error) text = error;
+    else if (state && state.loading) text = 'Memuat model 3D…';
+    else if (state && selected === 'custom' && state.mode !== 'custom') text = 'Pilih file .glb/.gltf atau masukkan URL model.';
+    else if (state) text = 'Aktif: ' + (state.name || 'Citlali 3D');
+    const status = $('.wu-avatar-status', avatarUI);
+    if (status.textContent !== text) status.textContent = text;
+    if (status.title !== text) status.title = text;
+    flag(status, 'data-error', Boolean(error));
+  }
+
+  function syncAvatarUI() {
+    let target = null;
+    for (const label of $$('[role="dialog"] label.chakra-field__label, .chakra-drawer__body label.chakra-field__label')) {
+      if (!presetLabels.has(label.textContent.trim())) continue;
+      const panel = label.closest('.chakra-tabs__content');
+      if (!panel || panel.hidden || panel.getAttribute('data-state') === 'closed') continue;
+      const tabs = panel.closest('.chakra-tabs__root');
+      const active = tabs && $('.chakra-tabs__trigger[aria-selected="true"]', tabs);
+      if (active && !['Umum', 'General', '通用', '常规', '一般'].includes(active.textContent.trim())) continue;
+      target = label.closest('.chakra-field__root');
+      if (target && target.parentElement) break;
+      target = null;
+    }
+    if (!target) {
+      for (const old of $$('#waifu-avatar-switcher')) old.remove();
+      return;
+    }
+    if (!avatarUI) avatarUI = createAvatarUI();
+    for (const old of $$('#waifu-avatar-switcher')) {
+      if (old !== avatarUI) old.remove();
+    }
+    if (target.nextElementSibling !== avatarUI) target.after(avatarUI);
+
+    const source = $('label p', target) || $('label', target);
+    const ownLabel = $('.wu-avatar-label', avatarUI);
+    if (source) {
+      const cs = getComputedStyle(source);
+      for (const [prop, value] of [['font-size', cs.fontSize], ['font-weight', cs.fontWeight], ['color', cs.color]]) {
+        if (ownLabel.style.getPropertyValue(prop) !== value) ownLabel.style.setProperty(prop, value);
+      }
+    }
+    updateAvatarUI();
+  }
+
+  window.addEventListener('waifu-avatar-change', (e) => {
+    const d = e.detail || {};
+    if (d.loading) avatarLocalError = '';
+    if (avatarUI && d.customUrl) {
+      const url = $('.wu-avatar-url', avatarUI);
+      if (document.activeElement !== url && !url.value) url.value = d.customUrl;
+    }
+    updateAvatarUI();
+  });
+
+  // Keep the life-state card compact and anchored, and make dismissal persistent.
+  const lifeLabels = new Set(['Status Hidup Mili', 'Mili Life State', 'Mili 生活状态']);
+  let lifeHidden = false;
+  try { lifeHidden = localStorage.getItem('waifu_life_hidden') === '1'; } catch {}
+  let lifeCloseButton = null;
+
+  function lifeContext(el) {
+    if (!el) return null;
+    try {
+      const key = Object.keys(el).find(k => k.startsWith('__reactFiber$'));
+      let fiber = key && el[key];
+      for (let n = 0; fiber && n < 200; n++, fiber = fiber.return) {
+        const value = fiber.memoizedProps && fiber.memoizedProps.value;
+        if (value && typeof value === 'object' && typeof value.setEnabled === 'function' &&
+            'snapshot' in value && 'enabled' in value && 'setPosition' in value) return value;
+      }
+    } catch {}
+    return null;
+  }
+
+  function setLifeHidden(hidden, el) {
+    lifeHidden = hidden;
+    try {
+      localStorage.setItem('waifu_life_hidden', hidden ? '1' : '0');
+    } catch {}
+    flag(root, 'data-wu-life-hidden', hidden);
+    const context = lifeContext(el);
+    if (context) {
+      if (context.enabled === hidden) context.setEnabled(!hidden);
+    } else {
+      try {
+        const prefs = JSON.parse(localStorage.getItem('miliLifeStateWidget') || '{}') || {};
+        localStorage.setItem('miliLifeStateWidget', JSON.stringify({
+          enabled: !hidden, position: prefs.position || null, size: prefs.size || null
+        }));
+      } catch {}
+    }
+    schedule();
+  }
+
+  function findLifeSwitch() {
+    for (const label of $$('[role="dialog"] p, .chakra-drawer__body p')) {
+      if (label.children.length || !lifeLabels.has(label.textContent.trim())) continue;
+      const row = label.parentElement && label.parentElement.parentElement;
+      const input = row && $('input[type="checkbox"]', row);
+      if (input) return input;
+    }
+    return null;
+  }
+
+  function syncLifeVisibility() {
+    // The native switch is authoritative when it changes, including after a rerender.
+    const input = findLifeSwitch();
+    if (input) {
+      const state = input.closest('.chakra-switch__root')?.getAttribute('data-state');
+      const checked = state === 'checked' ? true : state === 'unchecked' ? false : input.checked;
+      const previous = lifeSwitchStates.get(input);
+      if (previous !== undefined && previous !== checked) {
+        lifeHidden = !checked;
+        try { localStorage.setItem('waifu_life_hidden', lifeHidden ? '1' : '0'); } catch {}
+      } else if (previous === undefined && lifeHidden && checked) {
+        // A previously dismissed card must also appear disabled in Settings.
+        const context = lifeContext(input);
+        if (context && context.enabled) context.setEnabled(false);
+      }
+      lifeSwitchStates.set(input, checked);
+    }
+    flag(root, 'data-wu-life-hidden', lifeHidden);
+  }
+  const lifeSwitchStates = new WeakMap();
+
+  function syncLifeCard() {
+    let life = $('[data-testid="life-state-widget"]');
+    if (!life) {
+      const title = $$('#root p').find(p => p.textContent.trim() === 'MILI LIFE STATE');
+      life = title && title.parentElement && title.parentElement.parentElement && title.parentElement.parentElement.parentElement;
+    }
+    if (life) mark(life, 'life');
+    syncLifeVisibility();
+    if (!life) return null;
+
+    const header = mark(life.firstElementChild, 'life-header');
+    const detailed = $$(':scope > div:not([data-testid="life-state-resize-handle"])', life).length > 1;
+    flag(life, 'data-wu-detailed', detailed);
+    if (header) {
+      mark($('button[aria-label="Refresh life state"]', header), 'life-refresh');
+      if (!lifeCloseButton) {
+        lifeCloseButton = document.createElement('button');
+        lifeCloseButton.type = 'button';
+        lifeCloseButton.className = 'wu-life-close';
+        lifeCloseButton.setAttribute('aria-label', 'Sembunyikan Status Hidup Mili');
+        lifeCloseButton.title = 'Sembunyikan Status Hidup Mili';
+        lifeCloseButton.textContent = '×';
+        for (const type of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) {
+          lifeCloseButton.addEventListener(type, e => e.stopPropagation());
+        }
+        lifeCloseButton.addEventListener('click', e => {
+          e.preventDefault();
+          e.stopPropagation();
+          setLifeHidden(true, lifeCloseButton.closest('[data-wu="life"]'));
+        });
+      }
+      if (lifeCloseButton.parentElement !== header) header.appendChild(lifeCloseButton);
+    }
+    const status = $('[data-wu="status-wrap"]');
+    const mainEl = $('[data-wu="main"]');
+    if (status) {
+      const bottom = status.getBoundingClientRect().bottom;
+      if (bottom > 0) setVar('--wu-life-top', bottom + 6);
+    }
+    if (mainEl) setVar('--wu-life-left', mainEl.getBoundingClientRect().left + 8);
+    return life;
+  }
+
+  document.addEventListener('change', e => {
+    const input = findLifeSwitch();
+    if (input && e.target === input) {
+      const checked = input.checked;
+      setTimeout(() => {
+        const current = findLifeSwitch() || input;
+        const state = current.closest('.chakra-switch__root')?.getAttribute('data-state');
+        const enabled = state === 'checked' ? true : state === 'unchecked' ? false : checked;
+        setLifeHidden(!enabled, current);
+      }, 0);
+    }
+  }, true);
+
   function sync() {
     scheduled = false;
     const appRoot = document.getElementById('root');
@@ -211,19 +498,7 @@
       }
     }
 
-    const life = mark($('[data-testid="life-state-widget"]'), 'life');
-    if (life) {
-      const header = mark(life.firstElementChild, 'life-header');
-      const detailed = $$(':scope > div', life).length > 2;
-      flag(life, 'data-wu-detailed', detailed);
-      const sig = (life.style.left || '') + ',' + (life.style.top || '');
-      if (lifeInitial === null) lifeInitial = sig;
-      // Default placement is always the approved top-left position.
-      // Subsequent user dragging remains available.
-      if (life.hasAttribute('data-wu-dragging')) lifeMoved = true;
-      flag(life, 'data-wu-moved', lifeMoved && !!life.style.left);
-      if (header) mark($('button', header), 'life-refresh');
-    }
+    const life = syncLifeCard();
 
     const zoomIn = $('[aria-label="Zoom in avatar"]');
     const zoom = zoomIn ? mark(zoomIn.parentElement, 'zoom') : null;
@@ -317,17 +592,20 @@
       }
     }
 
+    syncAvatarUI();
+
     // Theme secondary panels, including portalled dialogs and dynamically loaded content.
     for (const panel of $$('[data-wu="sidebar"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], .chakra-popover__content, .chakra-tooltip__content, [id^="toast-group"], [data-wu="subtitle-wrap"] > :not([data-wu="subtitle"])')) {
       recolor(panel);
       for (const el of panel.querySelectorAll('*')) recolor(el);
     }
 
-    const topEl = life && !(mobile && menuOpen) ? life.getBoundingClientRect() : null;
+    const topEl = life && !lifeHidden && !(mobile && menuOpen) ? life.getBoundingClientRect() : null;
     let bottom = innerHeight - 8 - footerHeight;
     if (footer && box) bottom = footer.getBoundingClientRect().top;
     if (subWrap && subWrap.getBoundingClientRect().height > 0) bottom = Math.min(bottom, subWrap.getBoundingClientRect().top);
-    const top = topEl && !lifeMoved ? topEl.bottom + 6 : 85;
+    const statusRect = $('[data-wu="status-wrap"]')?.getBoundingClientRect();
+    const top = topEl ? topEl.bottom + 6 : (statusRect && statusRect.bottom > 0 ? statusRect.bottom + 6 : 44);
     const layout = {
       top: Math.max(44, top),
       bottom: Math.max(120, bottom - 6),
