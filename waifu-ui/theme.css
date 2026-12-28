@@ -1,0 +1,810 @@
+/* Waifu dark glass theme, based on waifu-panah-sama.html */
+html.waifu-ui {
+  --wu-bg:#161616;
+  --wu-glass:rgba(44,44,46,.92);
+  --wu-border:rgba(255,255,255,.14);
+  --wu-text:#f2f2f2;
+  --wu-muted:#c8c8c8;
+  --wu-left:max(8px,env(safe-area-inset-left,0px));
+  --wu-right:max(8px,env(safe-area-inset-right,0px));
+  --wu-top:max(8px,env(safe-area-inset-top,0px));
+  --wu-bottom:max(8px,env(safe-area-inset-bottom,0px));
+  --wu-font:Inter,Roboto,"Noto Sans",sans-serif;
+  color-scheme:dark;
+  --chakra-fonts-body:var(--wu-font);
+  --chakra-fonts-heading:var(--wu-font);
+}
+html.waifu-ui, html.waifu-ui body, html.waifu-ui #root {
+  background:#161616 !important;
+  color:#f2f2f2;
+  font-family:var(--wu-font) !important;
+  max-width:100%;
+}
+html.waifu-ui body :is(div,p,span,button,input,textarea,select,label,h1,h2,h3,h4,h5,a,li,td,th):not(code):not(pre) {
+  font-family:var(--wu-font) !important;
+}
+html.waifu-ui [data-wu], html.waifu-ui [data-wu] * { box-sizing:border-box; }
+
+html.waifu-ui [data-wu="app"] { background:#161616 !important; color:#f2f2f2 !important; max-width:100%; }
+html.waifu-ui [data-wu="main"] { min-width:0 !important; }
+html.waifu-ui [data-wu="background"] { background:#161616 !important; flex:1 1 auto !important; }
+html.waifu-ui img[data-wu-default-bg] { visibility:hidden !important; }
+html.waifu-ui #citlali-canvas { filter:brightness(1.12) contrast(1.08) saturate(1.12); }
+
+html.waifu-ui [data-wu="status-wrap"] {
+  position:absolute !important;
+  top:var(--wu-top) !important; left:var(--wu-left) !important;
+  transform:none !important; width:auto !important;
+  max-width:calc(100% - 54px) !important; z-index:40 !important;
+}
+html.waifu-ui [data-wu="status"] {
+  display:inline-flex !important; align-items:center !important;
+  height:24px !important; min-height:24px !important; max-width:100% !important;
+  padding:0 8px !important; gap:5px !important;
+  border-radius:99px !important;
+  background:rgba(44,44,46,.88) !important;
+  border:1px solid rgba(255,255,255,.13) !important;
+  box-shadow:0 3px 12px rgba(0,0,0,.16) !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+  font-size:11px !important; line-height:normal !important; font-weight:400 !important;
+  color:#f2f2f2 !important; white-space:nowrap !important;
+}
+html.waifu-ui [data-wu="status"] > span { width:5px !important; height:5px !important; flex:none !important; }
+
+html.waifu-ui button[data-wu="menu"] {
+  position:fixed !important;
+  top:var(--wu-top) !important; right:calc(var(--wu-right) + var(--wu-main-right,0px)) !important;
+  left:auto !important; bottom:auto !important;
+  width:30px !important; min-width:30px !important; height:30px !important; min-height:30px !important;
+  padding:0 !important; margin:0 !important; border-radius:50% !important;
+  align-items:center !important; justify-content:center !important;
+  color:#f2f2f2 !important; background:rgba(44,44,46,.88) !important;
+  border:1px solid rgba(255,255,255,.13) !important;
+  box-shadow:0 3px 12px rgba(0,0,0,.16) !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+  z-index:70 !important;
+}
+html.waifu-ui [data-wu="menu"] svg { width:14px !important; height:14px !important; stroke-width:1.8; }
+
+html.waifu-ui [data-wu="zoom"] {
+  position:absolute !important;
+  top:calc(var(--wu-top) + 36px) !important; right:var(--wu-right) !important; left:auto !important;
+  display:flex !important; flex-direction:column !important; align-items:center !important;
+  width:30px !important; padding:2px !important; gap:0 !important;
+  border-radius:99px !important; background:rgba(44,44,46,.88) !important;
+  border:1px solid rgba(255,255,255,.13) !important; box-shadow:none !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+}
+html.waifu-ui [data-wu="zoom"] button {
+  width:24px !important; min-width:24px !important; height:26px !important; min-height:26px !important;
+  padding:0 !important; margin:0 !important; flex:none !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:50% !important; background:transparent !important; border:0 !important;
+  box-shadow:none !important; color:#f2f2f2 !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
+html.waifu-ui [data-wu="zoom"] button svg { width:13px !important; height:13px !important; stroke-width:1.8; }
+
+html.waifu-ui [data-wu="life"] {
+  display:grid !important; grid-template-columns:minmax(0,1fr) 20px !important;
+  align-items:center !important; column-gap:4px !important; row-gap:0 !important;
+  width:max-content !important; max-width:calc(100% - var(--wu-left) - var(--wu-right) - 38px) !important;
+  min-height:0 !important; height:auto !important;
+  padding:5px 4px 5px 9px !important; margin:0 !important;
+  border:0 !important; border-radius:12px !important;
+  background:#222 !important; box-shadow:none !important;
+  overflow:visible !important; color:#f2f2f2 !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+}
+html.waifu-ui [data-wu="life"]:not([data-wu-moved]) {
+  top:calc(var(--wu-top) + 36px) !important;
+  left:var(--wu-left) !important; right:auto !important;
+  zoom:1 !important;
+}
+html.waifu-ui [data-wu="life-header"] { display:contents !important; }
+html.waifu-ui [data-wu="life-header"] > div { grid-column:1; grid-row:1; min-width:0; margin:0 !important; gap:0 !important; }
+html.waifu-ui [data-wu="life-header"] > div > svg { display:none !important; }
+html.waifu-ui [data-wu="life-header"] p {
+  margin:0 !important; font-size:9px !important; line-height:12px !important;
+  font-weight:500 !important; letter-spacing:0 !important; color:#f2f2f2 !important;
+  white-space:nowrap !important;
+}
+html.waifu-ui [data-wu="life"] > p,
+html.waifu-ui [data-wu="life"] > div:not([data-wu="life-header"]):not([data-testid="life-state-resize-handle"]) {
+  grid-column:1; margin:0 !important; font-size:10px !important; line-height:13px !important;
+  color:#cfcfcf !important; overflow-wrap:anywhere;
+}
+html.waifu-ui [data-wu="life"] button {
+  grid-column:2; grid-row:1 / span 2;
+  align-self:center !important;
+  width:20px !important; min-width:20px !important; height:20px !important; min-height:20px !important;
+  padding:0 !important; margin:0 !important; border:0 !important; border-radius:50% !important;
+  background:transparent !important; box-shadow:none !important; color:#d0d0d0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+}
+html.waifu-ui [data-wu="life"] button svg { width:11px !important; height:11px !important; }
+html.waifu-ui [data-wu="life"] [data-testid="life-state-resize-handle"] { display:none !important; }
+html.waifu-ui [data-wu="life"][data-wu-detailed] {
+  width:220px !important; max-height:40dvh !important; overflow-y:auto !important;
+  padding-bottom:8px !important;
+}
+html.waifu-ui [data-wu="life"][data-wu-detailed] > div:not([data-wu="life-header"]) {
+  grid-column:1 / -1; width:100%; padding:1px 0 !important; gap:8px !important;
+}
+html.waifu-ui [data-wu="life"][data-wu-detailed] > div p {
+  font-size:10px !important; line-height:13px !important; letter-spacing:0 !important;
+  overflow-wrap:anywhere;
+}
+html.waifu-ui [data-wu="life"][data-wu-detailed] button { grid-row:1; }
+
+html.waifu-ui [data-wu="footer"] {
+  position:fixed !important;
+  left:calc(var(--wu-main-left,0px) + var(--wu-left)) !important;
+  right:calc(var(--wu-main-right,0px) + var(--wu-right)) !important;
+  bottom:var(--wu-bottom) !important;
+  width:auto !important; height:auto !important; min-height:0 !important;
+  max-width:none !important; margin:0 !important; padding:0 !important;
+  overflow:visible !important; z-index:50 !important;
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+  transition:none !important; will-change:auto !important;
+}
+html.waifu-ui [data-wu="footer-inner"] {
+  width:100% !important; height:auto !important; min-height:0 !important;
+  padding:0 !important; margin:0 !important; overflow:visible !important;
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+}
+html.waifu-ui [data-wu="composer-wrap"] { width:100% !important; min-width:0 !important; }
+html.waifu-ui [data-wu="measure"] { display:none !important; }
+html.waifu-ui [data-wu="composer"] {
+  display:flex !important; flex-direction:row !important; align-items:center !important;
+  width:100% !important; max-width:none !important; height:38px !important; min-height:38px !important;
+  padding:4px !important; margin:0 !important; gap:4px !important;
+  background:rgba(44,44,46,.92) !important;
+  border:1px solid rgba(255,255,255,.14) !important;
+  border-radius:99px !important;
+  box-shadow:0 3px 12px rgba(0,0,0,.16) !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+  overflow:hidden !important;
+}
+html.waifu-ui [data-wu="composer"] > [data-wu="divider"] { display:none !important; }
+html.waifu-ui [data-wu="composer"] > button {
+  width:28px !important; min-width:28px !important; max-width:28px !important;
+  height:28px !important; min-height:28px !important; max-height:28px !important;
+  flex:none !important; padding:0 !important; margin:0 !important;
+  display:inline-flex !important; align-self:center !important;
+  align-items:center !important; justify-content:center !important;
+  border:0 !important; border-radius:50% !important;
+  background:#3e3e41 !important; color:#f2f2f2 !important;
+  box-shadow:none !important; line-height:0 !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+}
+html.waifu-ui [data-wu="composer"] > button svg {
+  position:static !important; flex:none !important; margin:0 !important;
+  display:block !important; width:14px !important; height:14px !important; stroke-width:1.8;
+}
+html.waifu-ui [data-wu="composer"] > button[data-wu-role="send"] {
+  background:#e51d40 !important; color:#fff !important;
+}
+html.waifu-ui [data-wu="composer"] > button[data-wu-role="send"] svg {
+  width:17px !important; height:17px !important; stroke-width:2.2;
+}
+html.waifu-ui [data-wu="composer"] > textarea {
+  display:block !important; flex:1 1 0 !important; min-width:0 !important; width:100% !important;
+  height:var(--wu-text-height,28px) !important; min-height:0 !important; max-height:126px !important;
+  resize:none !important; overflow-y:auto !important; overflow-x:hidden !important;
+  border:0 !important; outline:0 !important; box-shadow:none !important; border-radius:0 !important;
+  background:transparent !important; color:#f2f2f2 !important;
+  font:13px/20px var(--wu-font) !important;
+  padding:4px 3px !important; margin:0 !important;
+  white-space:pre-wrap !important; overflow-wrap:anywhere !important;
+  scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.2) transparent;
+}
+html.waifu-ui [data-wu="composer"] > textarea::placeholder {
+  color:#a5a5a5 !important; opacity:1 !important; white-space:nowrap !important;
+  overflow:hidden !important; text-overflow:ellipsis !important;
+}
+html.waifu-ui [data-wu="composer"][data-wu-expanded] {
+  display:grid !important;
+  grid-template-columns:auto minmax(0,1fr) auto auto auto !important;
+  grid-template-rows:auto 28px !important;
+  grid-template-areas:"text text text text text" "attach . speaker mic send" !important;
+  gap:2px 4px !important; height:auto !important;
+  padding:7px 4px 4px !important; border-radius:19px !important;
+}
+html.waifu-ui [data-wu="composer"][data-wu-expanded] > textarea {
+  grid-area:text !important; padding:0 6px !important;
+  font-size:15px !important; line-height:19px !important;
+}
+html.waifu-ui [data-wu="composer"][data-wu-expanded] > [data-wu-role="attach"] { grid-area:attach !important; }
+html.waifu-ui [data-wu="composer"][data-wu-expanded] > [data-wu-role="speaker"] { grid-area:speaker !important; }
+html.waifu-ui [data-wu="composer"][data-wu-expanded] > [data-wu-role="mic"] { grid-area:mic !important; }
+html.waifu-ui [data-wu="composer"][data-wu-expanded] > [data-wu-role="send"] { grid-area:send !important; }
+html.waifu-ui [data-wu="attachments"] {
+  padding:8px !important; margin-bottom:4px !important; max-height:min(168px,25dvh) !important;
+  background:var(--wu-glass) !important; border:1px solid var(--wu-border) !important;
+  border-radius:16px !important; backdrop-filter:blur(18px);
+}
+html.waifu-ui[data-wu-collapsed] [data-wu="footer"] {
+  height:24px !important; overflow:hidden !important;
+}
+
+html.waifu-ui [data-wu="subtitle-wrap"] {
+  position:fixed !important;
+  left:calc(var(--wu-main-left,0px) + var(--wu-left)) !important;
+  right:calc(var(--wu-main-right,0px) + var(--wu-right)) !important;
+  bottom:calc(var(--wu-bottom) + var(--wu-footer-height,38px) + 3px) !important;
+  top:auto !important; transform:none !important;
+  width:auto !important; max-width:none !important;
+  z-index:45 !important; pointer-events:none !important;
+}
+html.waifu-ui [data-wu="subtitle"] {
+  display:flex !important; align-items:center !important; justify-content:space-between !important;
+  gap:8px !important; width:100% !important; min-width:0 !important; max-width:100% !important;
+  max-height:25dvh !important; margin:0 !important;
+  padding:6px 7px 6px 12px !important;
+  background:rgba(44,44,46,.92) !important;
+  border:1px solid rgba(255,255,255,.14) !important;
+  border-radius:16px !important; box-shadow:none !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+  font-size:13px !important; line-height:18px !important; color:#f2f2f2 !important;
+  pointer-events:auto !important;
+}
+html.waifu-ui [data-wu="subtitle"] > p {
+  order:1; flex:1 1 auto; min-width:0; margin:0 !important;
+  font-size:13px !important; line-height:18px !important; color:#f2f2f2 !important;
+  text-align:left !important; white-space:pre-wrap !important; overflow-wrap:anywhere !important;
+  max-height:calc(25dvh - 14px); overflow-y:auto;
+}
+html.waifu-ui [data-wu="subtitle"] > button {
+  order:2; position:static !important;
+  width:22px !important; min-width:22px !important; height:22px !important; min-height:22px !important;
+  flex:none !important; padding:0 !important; margin:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+  color:#d6d6d6 !important; border-radius:50% !important;
+}
+html.waifu-ui [data-wu="subtitle"] > button svg { width:13px !important; height:13px !important; stroke-width:1.8; }
+html.waifu-ui [data-wu="subtitle-wrap"] > :not([data-wu="subtitle"]) { margin-top:4px; }
+
+/* Secondary panels */
+html.waifu-ui [data-wu-bg="dark"] { background-color:#202021 !important; }
+html.waifu-ui [data-wu-bg="soft"] { background-color:rgba(255,255,255,.055) !important; }
+html.waifu-ui [data-wu-bg="surface"] { background-color:rgba(57,57,59,.92) !important; }
+html.waifu-ui [data-wu-bg="light"] { background-color:#39393b !important; }
+html.waifu-ui [data-wu-bg="accent"] { background-color:#d91e43 !important; }
+html.waifu-ui [data-wu-color="normal"] { color:#f2f2f2 !important; }
+html.waifu-ui [data-wu-color="muted"] { color:#bdbdbd !important; }
+html.waifu-ui [data-wu-color="danger"] { color:#ff9b9e !important; }
+html.waifu-ui [data-wu-color="success"] { color:#8ed5b0 !important; }
+html.waifu-ui [data-wu-color="warning"] { color:#e8c58a !important; }
+html.waifu-ui [data-wu-border] { border-color:rgba(255,255,255,.13) !important; }
+
+html.waifu-ui [data-wu="sidebar"] {
+  background:#161616 !important;
+  border-color:var(--wu-border) !important;
+}
+html.waifu-ui [data-wu="sidebar-inner"] {
+  background:rgba(22,22,22,.98) !important;
+  gap:8px !important;
+  padding-bottom:var(--wu-bottom) !important;
+}
+html.waifu-ui [data-wu="sidebar-content"] { min-height:0 !important; gap:8px !important; }
+html.waifu-ui [data-wu="sidebar-header"] {
+  flex:none !important;
+  padding:var(--wu-top) 8px 8px var(--wu-left) !important;
+  border-bottom:1px solid rgba(255,255,255,.1);
+}
+html.waifu-ui [data-wu="sidebar-buttons"] { display:flex !important; align-items:center !important; gap:6px !important; width:100%; }
+html.waifu-ui [data-wu="sidebar-buttons"] button {
+  width:40px !important; min-width:0 !important; height:40px !important;
+  padding:0 !important; border-radius:50% !important;
+  background:rgba(44,44,46,.88) !important;
+  border:1px solid rgba(255,255,255,.13) !important;
+  color:#f2f2f2 !important; box-shadow:none !important;
+}
+html.waifu-ui [data-wu="sidebar-buttons"] svg { width:18px !important; height:18px !important; }
+
+html.waifu-ui :is(.chakra-drawer__content,.chakra-dialog__content,[role="dialog"],[role="alertdialog"]) {
+  background:rgba(30,30,31,.97) !important;
+  color:#f2f2f2 !important;
+  border:1px solid var(--wu-border) !important;
+  border-radius:19px !important;
+  box-shadow:0 8px 32px rgba(0,0,0,.35) !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+  max-width:calc(100vw - 16px) !important;
+  max-height:100dvh !important;
+  box-sizing:border-box !important;
+}
+html.waifu-ui :is(.chakra-drawer__backdrop,.chakra-dialog__backdrop) {
+  background:rgba(0,0,0,.58) !important;
+  backdrop-filter:blur(3px) !important;
+}
+html.waifu-ui :is(.chakra-drawer__header,.chakra-dialog__header) {
+  display:flex !important; align-items:center !important; flex:none !important;
+  min-height:56px !important; padding:10px 56px 10px 16px !important;
+  border-bottom:1px solid rgba(255,255,255,.1) !important;
+  position:relative !important;
+}
+html.waifu-ui :is(.chakra-drawer__title,.chakra-dialog__title) {
+  font-size:16px !important; line-height:22px !important; font-weight:500 !important;
+  color:#f2f2f2 !important; overflow-wrap:anywhere;
+}
+html.waifu-ui :is(.chakra-drawer__closeTrigger,.chakra-dialog__closeTrigger) {
+  position:absolute !important; top:8px !important; right:10px !important; inset-inline-end:10px !important;
+  width:40px !important; height:40px !important; min-width:40px !important;
+  border-radius:50% !important; margin:0 !important;
+}
+html.waifu-ui :is(.chakra-drawer__body,.chakra-dialog__body) {
+  padding:12px 16px !important; min-height:0 !important;
+  overflow-y:auto !important; overflow-x:hidden !important;
+  overscroll-behavior:contain;
+}
+html.waifu-ui :is(.chakra-drawer__footer,.chakra-dialog__footer) {
+  display:flex !important; flex:none !important; align-items:center !important;
+  justify-content:flex-end !important; gap:8px !important;
+  padding:10px 16px max(10px,env(safe-area-inset-bottom,0px)) !important;
+  border-top:1px solid rgba(255,255,255,.1) !important;
+  background:rgba(30,30,31,.98) !important;
+}
+
+html.waifu-ui :is([data-wu="sidebar"],[role="dialog"],[role="alertdialog"],[role="menu"],.chakra-popover__content) :is(p,label,h1,h2,h3,h4,li) {
+  overflow-wrap:anywhere;
+}
+html.waifu-ui :is([data-wu="sidebar"],[role="dialog"],[role="alertdialog"]) .chakra-button {
+  border-radius:12px !important;
+  background:rgba(57,57,59,.88) !important;
+  color:#f2f2f2 !important;
+  border:1px solid rgba(255,255,255,.13) !important;
+  box-shadow:none !important;
+  font-weight:500 !important;
+  touch-action:manipulation;
+}
+html.waifu-ui :is([data-wu="sidebar"],[role="dialog"],[role="alertdialog"]) .chakra-button[data-wu-bg="accent"] {
+  background:#e51d40 !important; border-color:#e51d40 !important; color:#fff !important;
+}
+html.waifu-ui :is(.chakra-drawer__footer,.chakra-dialog__footer) button { min-height:40px !important; padding-inline:16px !important; }
+
+html.waifu-ui :is(.chakra-input,.chakra-textarea,.chakra-native-select__field,select.chakra-select__root,input:not([type]),input[type="text"],input[type="url"],input[type="number"],input[type="password"],input[type="email"],input[type="search"],textarea):not([data-wu="composer"] > textarea) {
+  background:rgba(44,44,46,.92) !important;
+  color:#f2f2f2 !important;
+  border:1px solid rgba(255,255,255,.14) !important;
+  border-radius:12px !important;
+  box-shadow:none !important;
+  max-width:100%;
+}
+html.waifu-ui :is(.chakra-select__control,.chakra-select__trigger) {
+  background:rgba(44,44,46,.92) !important;
+  color:#f2f2f2 !important;
+  border-color:rgba(255,255,255,.14) !important;
+  border-radius:12px !important;
+  box-shadow:none !important;
+}
+html.waifu-ui :is(.chakra-select__valueText,.chakra-select__indicator) { color:#f2f2f2 !important; }
+html.waifu-ui input::placeholder, html.waifu-ui textarea::placeholder { color:#a5a5a5 !important; opacity:1; }
+html.waifu-ui option { background:#2c2c2e !important; color:#f2f2f2 !important; }
+
+html.waifu-ui :is(.chakra-menu__content,.chakra-select__content,.chakra-popover__content,.chakra-tooltip__content,[role="menu"],[role="listbox"]) {
+  background:rgba(44,44,46,.97) !important;
+  color:#f2f2f2 !important;
+  border:1px solid var(--wu-border) !important;
+  border-radius:16px !important;
+  box-shadow:0 4px 16px rgba(0,0,0,.3) !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+  max-width:calc(100vw - 16px) !important;
+}
+html.waifu-ui :is(.chakra-menu__content,.chakra-select__content) { padding:4px !important; }
+html.waifu-ui :is(.chakra-menu__item,.chakra-select__item,[role="menuitem"],[role="menuitemradio"],[role="option"]) {
+  color:#f2f2f2 !important; border-radius:10px !important;
+  min-height:36px; background:transparent;
+}
+html.waifu-ui :is(.chakra-menu__item,.chakra-select__item,[role="menuitem"],[role="menuitemradio"],[role="option"]):is(:hover,[data-highlighted],[data-state="checked"]) {
+  background:#454548 !important;
+}
+html.waifu-ui [data-disabled] { opacity:.5; }
+
+html.waifu-ui .chakra-tabs__root { min-width:0 !important; max-width:100% !important; }
+html.waifu-ui .chakra-tabs__list {
+  display:flex !important; gap:4px !important; padding:4px !important;
+  overflow-x:auto !important; overflow-y:hidden !important;
+  background:rgba(44,44,46,.92) !important;
+  border:1px solid var(--wu-border) !important; border-radius:14px !important;
+  scrollbar-width:none; flex:none !important;
+}
+html.waifu-ui .chakra-tabs__list::-webkit-scrollbar { display:none; }
+html.waifu-ui .chakra-tabs__trigger {
+  flex:none !important; min-height:38px !important;
+  padding:6px 12px !important; margin:0 !important;
+  border:0 !important; border-radius:10px !important;
+  background:transparent !important; color:#c8c8c8 !important;
+  font-size:13px !important; font-weight:500 !important;
+  white-space:nowrap !important; box-shadow:none !important;
+}
+html.waifu-ui .chakra-tabs__trigger[data-selected] {
+  background:#4a4a4d !important; color:#fff !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14) !important;
+}
+html.waifu-ui .chakra-tabs__trigger::before,
+html.waifu-ui .chakra-tabs__trigger::after { display:none !important; }
+html.waifu-ui .chakra-tabs__indicator { display:none !important; }
+html.waifu-ui .chakra-tabs__content { padding:12px 0 4px !important; }
+
+html.waifu-ui .chakra-switch__control {
+  background:#555558 !important; border-color:rgba(255,255,255,.14) !important;
+}
+html.waifu-ui .chakra-switch__root[data-state="checked"] .chakra-switch__control,
+html.waifu-ui .chakra-switch__control[data-state="checked"] {
+  background:#e51d40 !important; border-color:#e51d40 !important;
+}
+html.waifu-ui .chakra-switch__thumb { background:#f2f2f2 !important; }
+html.waifu-ui .chakra-checkbox__control[data-state="checked"],
+html.waifu-ui .chakra-radio__control[data-state="checked"] {
+  background:#e51d40 !important; border-color:#e51d40 !important;
+}
+html.waifu-ui input[type="checkbox"], html.waifu-ui input[type="radio"], html.waifu-ui input[type="range"] { accent-color:#e51d40; }
+
+html.waifu-ui .cs-main-container,
+html.waifu-ui .cs-chat-container,
+html.waifu-ui .cs-message-list {
+  background:transparent !important; color:#f2f2f2 !important;
+  border-color:rgba(255,255,255,.1) !important;
+}
+html.waifu-ui .cs-message-list { --ms-item:transparent; }
+html.waifu-ui .cs-message {
+  margin:6px 0 !important; max-width:100% !important;
+}
+html.waifu-ui .cs-message__content {
+  background:rgba(44,44,46,.92) !important;
+  color:#f2f2f2 !important;
+  border:1px solid rgba(255,255,255,.12) !important;
+  border-radius:16px !important;
+  padding:9px 12px !important;
+  box-shadow:none !important;
+  overflow-wrap:anywhere !important;
+  word-break:break-word;
+}
+html.waifu-ui .cs-message--outgoing .cs-message__content {
+  background:rgba(91,43,53,.92) !important;
+  border-color:rgba(229,29,64,.3) !important;
+}
+html.waifu-ui .cs-message * { color:inherit; }
+html.waifu-ui .cs-message__content :is(p,span,div,li) { color:#f2f2f2 !important; }
+html.waifu-ui .cs-message a { color:#ff9baf !important; }
+html.waifu-ui .cs-message__sender, html.waifu-ui .cs-message__footer { color:#bdbdbd !important; }
+html.waifu-ui .cs-message__content pre {
+  max-width:100%; overflow-x:auto; white-space:pre-wrap;
+  background:#1c1c1d; border-radius:10px; padding:8px;
+}
+html.waifu-ui .cs-message img { max-width:100%; height:auto; border-radius:10px; }
+html.waifu-ui .cs-message-input, html.waifu-ui .cs-conversation-header {
+  background:var(--wu-glass) !important; color:#f2f2f2 !important;
+  border-color:var(--wu-border) !important; border-radius:16px !important;
+}
+
+html.waifu-ui .chakra-toast__root {
+  background:rgba(44,44,46,.97) !important;
+  color:#f2f2f2 !important;
+  border:1px solid var(--wu-border) !important;
+  border-radius:16px !important;
+  box-shadow:0 4px 16px rgba(0,0,0,.3) !important;
+  backdrop-filter:blur(18px) !important; -webkit-backdrop-filter:blur(18px) !important;
+  max-width:calc(100vw - 16px) !important;
+}
+html.waifu-ui .chakra-toast__root :is(.chakra-toast__title,.chakra-toast__description) { color:#f2f2f2 !important; }
+html.waifu-ui hr, html.waifu-ui .chakra-separator { border-color:rgba(255,255,255,.12) !important; background-color:rgba(255,255,255,.12) !important; }
+html.waifu-ui :focus-visible { outline:2px solid rgba(255,255,255,.65); outline-offset:2px; }
+html.waifu-ui [data-wu="composer"] > textarea:focus-visible { outline:0 !important; }
+html.waifu-ui * { scrollbar-color:rgba(255,255,255,.22) transparent; }
+
+@media (max-width:1023.98px) {
+  html.waifu-ui [data-wu="sidebar"] {
+    width:100% !important; max-width:100% !important;
+  }
+  html.waifu-ui [data-wu="sidebar-inner"] { width:100% !important; }
+  html.waifu-ui [data-wu="sidebar-header"] {
+    padding-right:calc(var(--wu-right) + 38px) !important;
+    min-height:calc(var(--wu-top) + 48px);
+  }
+  html.waifu-ui [data-wu="sidebar-buttons"] { justify-content:flex-start; }
+  html.waifu-ui [data-wu="sidebar-content"] > :not([data-wu="sidebar-header"]) {
+    min-height:0;
+    padding-left:var(--wu-left) !important;
+    padding-right:var(--wu-right) !important;
+  }
+  html.waifu-ui[data-wu-mobile-menu] :is([data-wu="life"],[data-wu="zoom"],[data-wu="status-wrap"],[data-wu="subtitle-wrap"],[data-wu="footer"]) {
+    visibility:hidden !important; pointer-events:none !important;
+  }
+
+  html.waifu-ui .chakra-drawer__content {
+    position:fixed !important;
+    inset:0 !important;
+    width:100% !important; max-width:100% !important;
+    height:100dvh !important; max-height:100dvh !important;
+    border:0 !important; border-radius:0 !important;
+    padding-top:env(safe-area-inset-top,0px) !important;
+    padding-left:env(safe-area-inset-left,0px) !important;
+    padding-right:env(safe-area-inset-right,0px) !important;
+  }
+  html.waifu-ui .chakra-drawer__header {
+    padding-top:max(10px,env(safe-area-inset-top,0px)) !important;
+    padding-left:max(12px,env(safe-area-inset-left,0px)) !important;
+  }
+  html.waifu-ui .chakra-drawer__closeTrigger {
+    top:max(8px,env(safe-area-inset-top,0px)) !important;
+    right:max(10px,env(safe-area-inset-right,0px)) !important;
+  }
+  html.waifu-ui [data-wu="sidebar"]:has(.chakra-drawer__content) { z-index:100 !important; }
+  html.waifu-ui .chakra-dialog__content {
+    width:calc(100vw - 16px) !important;
+    max-width:calc(100vw - 16px) !important;
+    max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 16px) !important;
+    margin:8px auto !important;
+  }
+  html.waifu-ui :is(.chakra-drawer__body,.chakra-dialog__body) { padding:12px !important; }
+  html.waifu-ui :is([data-wu="sidebar"],[role="dialog"],[role="alertdialog"]) .chakra-button {
+    min-height:40px !important;
+  }
+  html.waifu-ui :is([role="dialog"],[role="alertdialog"]) :is(.chakra-input,.chakra-textarea,.chakra-select__control,.chakra-select__trigger,.chakra-native-select__field) {
+    min-height:42px !important;
+  }
+  html.waifu-ui [role="dialog"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea) {
+    font-size:16px !important;
+  }
+  html.waifu-ui .chakra-field__root {
+    display:flex !important; flex-wrap:wrap !important;
+    align-items:stretch !important; gap:6px !important;
+    width:100% !important; min-width:0 !important;
+  }
+  html.waifu-ui .chakra-field__root > * {
+    flex:1 1 100% !important; width:100% !important;
+    min-width:0 !important; max-width:100% !important;
+  }
+  html.waifu-ui [role="dialog"] .chakra-stack { min-width:0; max-width:100%; }
+  html.waifu-ui .chakra-switch__root { min-height:32px; align-items:center; }
+  html.waifu-ui :is(.chakra-menu__item,.chakra-select__item,[role="menuitem"],[role="menuitemradio"],[role="option"]) {
+    min-height:44px !important;
+  }
+  html.waifu-ui [id^="toast-group"] {
+    left:8px !important; right:8px !important; width:auto !important;
+    top:calc(var(--wu-top) + 40px) !important;
+  }
+}
+
+@media (max-width:359px) {
+  html.waifu-ui [data-wu="sidebar-buttons"] { gap:3px !important; }
+  html.waifu-ui [data-wu="sidebar-buttons"] button { width:36px !important; height:40px !important; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  html.waifu-ui [data-wu="subtitle"] { max-height:20dvh !important; }
+  html.waifu-ui [data-wu="life"][data-wu-detailed] { max-height:30dvh !important; }
+}
+
+@media (min-width:1024px) {
+  html.waifu-ui button[data-wu="menu"] { display:none !important; }
+  html.waifu-ui [data-wu="footer"],
+  html.waifu-ui [data-wu="subtitle-wrap"] {
+    left:calc(var(--wu-main-left,0px) + var(--wu-main-width,100vw)/2) !important;
+    right:auto !important;
+    width:min(760px,calc(var(--wu-main-width,100vw) - 16px)) !important;
+    transform:translateX(-50%) !important;
+  }
+  html.waifu-ui [data-wu="sidebar"]:not([data-wu-collapsed]) { flex-shrink:0; }
+  html.waifu-ui .chakra-drawer__content { max-width:min(480px,calc(100vw - 16px)) !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html.waifu-ui *, html.waifu-ui *::before, html.waifu-ui *::after {
+    scroll-behavior:auto !important; transition-duration:0s !important;
+  }
+}
+
+html.waifu-ui [data-wu="status-wrap"] { display:flex !important; align-items:flex-start !important; line-height:0 !important; }
+html.waifu-ui [data-wu="status"] { margin:0 !important; }
+
+/* Keep sidebar navigation controls circular and align the conversation panel. */
+html.waifu-ui [data-wu="sidebar"] [data-wu="sidebar-buttons"] button.chakra-button {
+  border-radius:50% !important;
+  background:rgba(44,44,46,.88) !important;
+  flex:0 0 auto;
+}
+html.waifu-ui [data-wu="sidebar-content"] > :not([data-wu="sidebar-header"]) {
+  background:transparent !important;
+  padding-bottom:4px !important;
+}
+html.waifu-ui [data-wu="sidebar-content"] .cs-main-container {
+  background:rgba(44,44,46,.55) !important;
+  border:1px solid rgba(255,255,255,.1) !important;
+  border-radius:16px !important;
+  overflow:hidden !important;
+}
+html.waifu-ui [data-wu="sidebar-inner"] {
+  width:100% !important;
+  max-width:100% !important;
+  overflow-x:hidden;
+}
+@media(min-width:1024px){
+ html.waifu-ui [data-wu="sidebar-inner"] { overflow:visible; }
+}
+html.waifu-ui .chakra-tabs__list { position:sticky; top:0; z-index:2; }
+
+html.waifu-ui [role="dialog"] .chakra-drawer__footer button.chakra-button[data-wu-primary] {
+ background:#e51d40 !important; border-color:#e51d40 !important; color:#fff !important;
+}
+html.waifu-ui [role="dialog"] button.chakra-button[data-wu-list-button] {
+ gap:8px !important; height:auto !important; white-space:normal !important;
+ padding:10px 12px !important;
+}
+html.waifu-ui [data-wu-list-button] > :first-child { flex:1 1 0 !important; min-width:0 !important; }
+html.waifu-ui [data-wu-list-button] > :last-child { flex:none !important; }
+html.waifu-ui [data-wu-list-button] p { white-space:normal !important; overflow-wrap:anywhere !important; }
+html.waifu-ui [data-wu-empty] {
+ display:flex !important; align-items:center !important; justify-content:center !important;
+ text-align:center !important; padding:16px !important; color:#bdbdbd !important;
+}
+html.waifu-ui [role="dialog"] button.chakra-button { white-space:normal; }
+@media(max-width:1023.98px){
+ html.waifu-ui [data-wu="sidebar-buttons"] button { flex:0 1 40px; }
+}
+
+/* Match the longer upward arrow in the approved mockup. */
+html.waifu-ui [data-wu="composer"] > button[data-wu-role="send"] svg { display:none !important; }
+html.waifu-ui [data-wu="composer"] > button[data-wu-role="send"]::before {
+ content:""; display:block; width:17px; height:17px; flex:none;
+ background:currentColor;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21V3M4 11l8-8 8 8'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21V3M4 11l8-8 8 8'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+@media(min-width:1024px){
+ html.waifu-ui [data-wu="sidebar-content"] { padding-bottom:4px; }
+ html.waifu-ui [data-wu="sidebar-content"] > :not([data-wu="sidebar-header"]) {
+   padding-left:12px !important; padding-right:12px !important;
+ }
+}
+
+html.waifu-ui .chakra-number-input__root { min-height:42px !important; position:relative; }
+html.waifu-ui .chakra-number-input__input { padding-right:40px !important; }
+html.waifu-ui .chakra-number-input__control {
+ top:1px !important; bottom:1px !important; right:1px !important; inset-inline-end:1px !important;
+ height:auto !important; width:34px !important; overflow:hidden;
+ border-left:1px solid rgba(255,255,255,.14) !important;
+ border-radius:0 11px 11px 0 !important; color:#f2f2f2 !important;
+}
+html.waifu-ui .chakra-number-input__control button {
+ flex:1; color:#f2f2f2 !important; background:transparent !important;
+ border:0 !important; width:100% !important;
+}
+
+/* Compact secondary screens. The main avatar screen is not scaled. */
+html.waifu-ui {
+  --wu-secondary-scale:.82;
+}
+@media(max-width:1023.98px){
+  html.waifu-ui { --wu-secondary-scale:.75; }
+}
+html.waifu-ui [data-wu="sidebar-inner"] > :not(.chakra-drawer__content):not(.chakra-drawer__backdrop):not([role="dialog"]):not([role="alertdialog"]),
+html.waifu-ui :is(.chakra-drawer__content,.chakra-dialog__content,[role="dialog"],[role="alertdialog"]) > * {
+  zoom:var(--wu-secondary-scale);
+}
+html.waifu-ui [data-wu="sidebar-inner"] > :not(.chakra-drawer__content):not(.chakra-drawer__backdrop) :is(.chakra-drawer__content,.chakra-dialog__content,[role="dialog"],[role="alertdialog"]) > *,
+html.waifu-ui :is(.chakra-drawer__content,.chakra-dialog__content,[role="dialog"],[role="alertdialog"]) > * :is(.chakra-drawer__content,.chakra-dialog__content,[role="dialog"],[role="alertdialog"]) > * {
+  zoom:1;
+}
+html.waifu-ui :is(.chakra-menu__content,.chakra-select__content,.chakra-popover__content,.chakra-tooltip__content) {
+  zoom:var(--wu-secondary-scale);
+}
+html.waifu-ui :is([data-wu="sidebar-inner"] > :not(.chakra-drawer__content), [role="dialog"] > *, [role="alertdialog"] > *) :is(.chakra-menu__content,.chakra-select__content,.chakra-popover__content,.chakra-tooltip__content) {
+  zoom:1;
+}
+html.waifu-ui .chakra-toast__root { zoom:var(--wu-secondary-scale); }
+
+html.waifu-ui[data-wu-mobile-menu] button[data-wu="menu"][aria-label="Close menu"] {
+  width:25px !important; min-width:25px !important;
+  height:25px !important; min-height:25px !important;
+}
+html.waifu-ui[data-wu-mobile-menu] button[data-wu="menu"][aria-label="Close menu"] svg {
+  width:12px !important; height:12px !important;
+}
+html.waifu-ui [data-wu="sidebar"] [data-wu="sidebar-buttons"] button {
+  box-sizing:border-box !important;
+  width:36px !important; min-width:36px !important; max-width:36px !important;
+  height:36px !important; min-height:36px !important; max-height:36px !important;
+  flex:0 0 auto !important; align-self:center !important;
+  aspect-ratio:1 / 1 !important; border-radius:50% !important;
+}
+@media(max-width:1023.98px){
+ html.waifu-ui [data-wu="sidebar"] [data-wu="sidebar-buttons"] button {
+  box-sizing:border-box !important;
+  width:40px !important; min-width:40px !important; max-width:40px !important;
+  height:40px !important; min-height:40px !important; max-height:40px !important;
+  flex:0 0 auto !important; align-self:center !important;
+  aspect-ratio:1 / 1 !important; border-radius:50% !important;
+ }
+}
+html.waifu-ui [data-wu="sidebar-buttons"] { gap:6px !important; }
+html.waifu-ui [data-wu="sidebar-inner"],
+html.waifu-ui [data-wu="sidebar-content"] { gap:6px !important; }
+
+html.waifu-ui :is([data-wu="sidebar"],[role="dialog"],[role="alertdialog"]) .chakra-tabs__list {
+  gap:2px !important; padding:3px !important; margin-bottom:6px !important;
+  border-radius:10px !important; background:#242425 !important;
+}
+html.waifu-ui :is([data-wu="sidebar"],[role="dialog"],[role="alertdialog"]) .chakra-tabs__trigger {
+  flex:1 0 auto !important; justify-content:center !important;
+  min-height:30px !important; padding:4px 7px !important;
+  font-size:12px !important; line-height:16px !important;
+  border-radius:7px !important;
+}
+html.waifu-ui [role="dialog"] .chakra-tabs__content { padding:8px 0 2px !important; }
+html.waifu-ui [role="dialog"] .chakra-tabs__content .chakra-stack {
+  gap:10px !important;
+}
+html.waifu-ui [role="dialog"] .chakra-tabs__content .chakra-stack .chakra-stack {
+  gap:9px !important;
+}
+html.waifu-ui [role="dialog"] .chakra-tabs__content > .chakra-stack {
+  padding-left:0 !important; padding-right:0 !important;
+}
+html.waifu-ui [role="dialog"] .chakra-field__root { gap:3px !important; }
+html.waifu-ui [role="dialog"] .chakra-switch__root { min-height:24px !important; }
+
+html.waifu-ui [data-wu="sidebar"] .cs-message-list {
+  padding:10px 10px 14px !important;
+}
+html.waifu-ui [data-wu="sidebar"] .cs-message { margin:3px 0 !important; }
+html.waifu-ui [data-wu="sidebar"] .cs-message__content {
+  width:fit-content; max-width:100%;
+  padding:6px 10px !important; border-radius:12px !important;
+  font-size:13px !important; line-height:18px !important;
+}
+html.waifu-ui [data-wu="sidebar"] .cs-message__content :is(p,div,span,li) {
+  font-size:13px !important; line-height:18px !important;
+}
+html.waifu-ui [data-wu="sidebar"] [data-wu-empty] {
+  font-size:13px !important; line-height:18px !important;
+}
+@media(max-width:1023.98px){
+ html.waifu-ui [data-wu="sidebar-header"] {
+   min-height:36px !important;
+   padding-top:8px !important; padding-bottom:6px !important;
+   padding-right:48px !important;
+ }
+}
+
+/* Prevent tab scrolling from shifting the surrounding sidebar or drawer. */
+html.waifu-ui [data-wu="sidebar"] {
+  overflow-x:clip !important;
+}
+@media(min-width:1024px){
+ html.waifu-ui [data-wu="sidebar"] .chakra-drawer__content {
+   width:100% !important;
+   max-width:100% !important;
+   left:0 !important;
+ }
+}
+html.waifu-ui .chakra-select__content {
+ width:calc(100% / var(--wu-secondary-scale)) !important;
+}
+html.waifu-ui :is([data-wu="sidebar-inner"] > :not(.chakra-drawer__content), [role="dialog"] > *, [role="alertdialog"] > *) .chakra-select__content {
+ width:100% !important;
+}
+html.waifu-ui .chakra-select__positioner > .chakra-select__content {
+ width:var(--reference-width) !important;
+}
+html.waifu-ui .chakra-select__positioner > .chakra-select__content {
+ width:calc(var(--reference-width) / var(--wu-secondary-scale)) !important;
+ max-width:calc((100vw - 16px) / var(--wu-secondary-scale)) !important;
+}
+
+/* Guarantee circular controls in secondary panels and dialogs. */
+html.waifu-ui button:is(.chakra-drawer__closeTrigger,.chakra-dialog__closeTrigger):is(.chakra-drawer__closeTrigger,.chakra-dialog__closeTrigger) {
+  box-sizing:border-box !important;
+  width:40px !important; min-width:40px !important; max-width:40px !important;
+  height:40px !important; min-height:40px !important; max-height:40px !important;
+  flex:0 0 auto !important;
+  aspect-ratio:1 / 1 !important; border-radius:50% !important;
+}
+html.waifu-ui[data-wu-mobile-menu] button[data-wu="menu"][aria-label="Close menu"] {
+  box-sizing:border-box !important;
+  width:25px !important; min-width:25px !important; max-width:25px !important;
+  height:25px !important; min-height:25px !important; max-height:25px !important;
+  flex:0 0 auto !important;
+  aspect-ratio:1 / 1 !important; border-radius:50% !important;
+}
