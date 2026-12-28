@@ -3,6 +3,7 @@ import {
 } from 'react';
 import { useLocalStorage } from '@/hooks/utils/use-local-storage';
 import { useConfig } from '@/context/character-config-context';
+import { resolveKScale } from '@/utils/live2d-scale';
 
 /**
  * Model emotion mapping interface
@@ -42,8 +43,11 @@ export interface ModelInfo {
   /** Model URL */
   url: string;
 
-  /** Scale factor */
+  /** Scale factor (applied: raw config value x viewport factor, clamped) */
   kScale: number;
+
+  /** Raw config kScale before the viewport factor; keeps setModelInfo idempotent */
+  rawKScale?: number;
 
   /** Initial X position shift */
   initialXshift: number;
@@ -129,13 +133,19 @@ export function Live2DConfigProvider({ children }: { children: React.ReactNode }
       return;
     }
 
-    // Always use the scale defined in the incoming info object (from config)
-    const mobileScaleFactor = window.innerWidth < 768 ? 1.45 : 2;
-    const finalScale = Number(info.kScale || 0.5) * mobileScaleFactor;
+    // Apply the viewport factor to the RAW config scale exactly once.
+    // Callers toggling unrelated flags feed the current (already inflated)
+    // modelInfo back in; resolveKScale reads rawKScale then, so repeated
+    // calls can never multiply the scale again.
+    const { rawKScale, kScale: finalScale } = resolveKScale(
+      info,
+      window.innerWidth,
+    );
     console.log("Setting model info with default scale:", finalScale);
 
     setModelInfoState({
       ...info,
+      rawKScale,
       kScale: finalScale,
       pointerInteractive:
         "pointerInteractive" in info

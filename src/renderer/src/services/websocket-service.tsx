@@ -23,6 +23,7 @@ import {
 } from '@/utils/ws-lifecycle-log';
 import type { AttachmentPurgeStatus } from '@/utils/attachment-memory-status';
 import type { ResumableSession } from '@/utils/history-storage';
+import { HeartbeatTimer } from '@/utils/ws-heartbeat';
 
 export interface DisplayText {
   text: string;
@@ -285,6 +286,18 @@ class WebSocketService {
 
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
+  // Periodic {type:'heartbeat'} while OPEN (backend replies
+  // heartbeat-ack); cleared on close/disconnect/supersede.
+  private heartbeat = new HeartbeatTimer(() => {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      try {
+        this.ws.send(JSON.stringify({ type: 'heartbeat' }));
+      } catch {
+        this.ws.close();
+      }
+    }
+  });
+
   private reconnectAttempt = 0;
 
   private currentUrl: string | null = null;
@@ -411,6 +424,7 @@ class WebSocketService {
         this.ws?.readyState === WebSocket.OPEN) {
       // Diagnostic-only: superseding a live socket is itself an event.
       logWsDiag('WS_SUPERSEDE_CLOSE', this.connId, `readyState=${this.ws.readyState}`);
+      this.heartbeat.stop();
       this.ws.close();
     }
 
@@ -438,6 +452,7 @@ class WebSocketService {
         // A freshly opened connection closes the previous incident episode,
         // so a genuinely new incident can raise the popup again later.
         forgetIncidentEpisode(connId);
+        this.heartbeat.start();
         this.initializeConnection();
       };
 
@@ -467,6 +482,7 @@ class WebSocketService {
       socket.onclose = (event) => {
         // Ignore a late close event from a socket superseded by connect().
         if (this.ws !== socket) return;
+        this.heartbeat.stop();
         this.ws = null;
         this.currentState = 'CLOSED';
         this.stateSubject.next('CLOSED');
@@ -554,6 +570,7 @@ class WebSocketService {
   disconnect() {
     logWsDiag('WS_EXPLICIT_DISCONNECT', this.connId);
     this.explicitlyDisconnected = true;
+    this.heartbeat.stop();
     this.clearReconnectTimer();
     this.ws?.close();
     this.ws = null;

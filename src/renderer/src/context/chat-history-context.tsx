@@ -203,9 +203,18 @@ export function ChatHistoryProvider({ children }: { children: React.ReactNode })
   const trackPending = useCallback((entry: PendingEntry): void => {
     // Idempotent by message id: state updaters may run more than once, and
     // a duplicate track must never create a duplicate pending entry.
-    const exists = pendingRef.current.some((item) => item.id === entry.id);
-    if (!exists) {
+    const existing = pendingRef.current.find((item) => item.id === entry.id);
+    if (!existing) {
       pendingRef.current = capPending([...pendingRef.current, entry]);
+    } else {
+      // Fill in any display/identity fields the first track lacked, so a
+      // resync restore never loses name/avatar/timestamp/type.
+      if (existing.name === undefined) existing.name = entry.name;
+      if (existing.avatar === undefined) existing.avatar = entry.avatar;
+      if (existing.timestamp === undefined) existing.timestamp = entry.timestamp;
+      if (existing.type === undefined) existing.type = entry.type;
+      if (existing.requestId === undefined) existing.requestId = entry.requestId;
+      if (existing.msgId === undefined) existing.msgId = entry.msgId;
     }
   }, []);
 
@@ -213,16 +222,23 @@ export function ChatHistoryProvider({ children }: { children: React.ReactNode })
     id: string,
     content: string,
     msgId?: string,
+    meta?: Pick<PendingEntry, 'name' | 'avatar' | 'timestamp' | 'type'>,
   ): void => {
     const entry = pendingRef.current.find((item) => item.id === id);
     if (entry) {
       entry.content = content;
       if (msgId && !entry.msgId) entry.msgId = msgId;
+      if (meta) {
+        if (meta.name !== undefined) entry.name = meta.name;
+        if (meta.avatar !== undefined) entry.avatar = meta.avatar;
+        if (meta.timestamp !== undefined) entry.timestamp = meta.timestamp;
+        if (meta.type !== undefined) entry.type = meta.type;
+      }
     } else {
       // Merging into a snapshot bubble (e.g. stream continuing right after
       // a resync): track it from here so later resyncs stay consistent.
       trackPending({
-        uid: historyUidRef.current, id, role: 'ai', content, msgId,
+        uid: historyUidRef.current, id, role: 'ai', content, msgId, ...meta,
       });
     }
   }, [trackPending]);
@@ -238,14 +254,17 @@ export function ChatHistoryProvider({ children }: { children: React.ReactNode })
     if (requestId) {
       lastRequestRef.current.set(uid, requestId);
     }
+    const timestamp = new Date().toISOString();
     const newMessage: Message = {
       id,
       content,
       role: 'human',
       type: 'text', // Explicitly set type for human messages
-      timestamp: new Date().toISOString(),
+      timestamp,
     };
-    trackPending({ uid, id, role: 'human', content, requestId });
+    trackPending({
+      uid, id, role: 'human', content, requestId, type: 'text', timestamp,
+    });
     commitMessages([...messagesRef.current, newMessage]);
   }, [nextMessageId, trackPending, commitMessages]);
 
@@ -287,7 +306,12 @@ export function ChatHistoryProvider({ children }: { children: React.ReactNode })
       if (msgId && !merged.msgId) {
         merged.msgId = msgId;
       }
-      refreshPendingContent(lastMessage.id, merged.content, msgId);
+      refreshPendingContent(lastMessage.id, merged.content, msgId, {
+        name: merged.name,
+        avatar: merged.avatar,
+        timestamp: merged.timestamp,
+        type: merged.type,
+      });
       const next = [...prevMessages];
       next[target.index] = merged;
       commitMessages(next);
@@ -299,15 +323,25 @@ export function ChatHistoryProvider({ children }: { children: React.ReactNode })
     // a reload renders; without one it gets a provisional local id.
     setForceNewMessage(false); // Reset the flag
     const id = msgId ? bubbleIdForMessage(msgId, '') : nextMessageId();
+    const timestamp = new Date().toISOString();
     trackPending({
-      uid: historyUidRef.current, id, role: 'ai', content, requestId, msgId,
+      uid: historyUidRef.current,
+      id,
+      role: 'ai',
+      content,
+      requestId,
+      msgId,
+      name,
+      avatar,
+      timestamp,
+      type: 'text',
     });
     commitMessages([...prevMessages, {
       id,
       content,
       role: 'ai',
       type: 'text', // Explicitly set type for AI text messages
-      timestamp: new Date().toISOString(),
+      timestamp,
       name,
       avatar,
       requestId,

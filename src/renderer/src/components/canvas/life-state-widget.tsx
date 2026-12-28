@@ -12,6 +12,7 @@ import {
 import {
   LIFE_STATE_BASE_WIDTH,
   canFetchLifeState,
+  clampPositionWithinViewport,
   clampUnscaledPosition,
   dragGeometryStep,
   scaleForHandleDelta,
@@ -103,7 +104,12 @@ function ResizeGrip({
  * Data: fetched on mount / toggle-ON / manual refresh / conversation end
  * through the existing WebSocket (no polling, no scheduler, no LLM calls).
  */
-export function LifeStateWidget() {
+export function LifeStateWidget({
+  belowMobileDrawer = false,
+}: {
+  /** Mobile sidebar drawer open: drop below backdrop (25) / drawer (30). */
+  belowMobileDrawer?: boolean;
+}) {
   const { enabled, snapshot, position, setPosition, size, setSize } =
     useLifeState();
   const { sendMessage, wsState } = useWebSocket();
@@ -125,14 +131,22 @@ export function LifeStateWidget() {
     baseY: number;
     scale: number;
     visualHeight: number;
+    originX: number;
+    originY: number;
   } | null>(null);
   // Active resize from the bottom-right handle: only the start scale and
   // pointer origin are needed — the scale factor drives everything.
-  // Position is NEVER touched by resize (top-left anchor is stable).
+  // Resize keeps the anchor unless growth would push the handle
+  // off-screen; then the position is re-clamped (see applyResizeMove).
   const resizeRef = useRef<{
     pointerId: number;
     startX: number;
     startScale: number;
+    baseX: number;
+    baseY: number;
+    originX: number;
+    originY: number;
+    unscaledHeight: number;
   } | null>(null);
   // Minute clock tick (single pending timeout, Stage-1 style: no interval).
   const [, forceClockTick] = useReducer((x: number) => x + 1, 0);
@@ -193,6 +207,7 @@ export function LifeStateWidget() {
       window.innerWidth,
       window.innerHeight,
       drag.visualHeight,
+      { x: drag.originX, y: drag.originY },
     );
     node.style.left = `${next.x}px`;
     node.style.top = `${next.y}px`;
@@ -220,8 +235,8 @@ export function LifeStateWidget() {
   // padding, gaps, icons and radius together, so aspect and layout can
   // never drift apart. Horizontal handle travel drives the scale (vertical
   // travel is intentionally ignored to keep the aspect locked). Applied
-  // live via style (no re-render churn). Position is NEVER touched here:
-  // the top-left anchor stays fixed for the whole resize.
+  // live via style (no re-render churn). The anchor stays fixed unless
+  // growth would push the panel/handle off the viewport edge.
   const applyResizeMove = useCallback((clientX: number) => {
     const resize = resizeRef.current;
     const node = boxRef.current;
@@ -232,12 +247,20 @@ export function LifeStateWidget() {
       window.innerWidth,
     );
     node.style.zoom = String(next);
-    const live = liveRef.current;
-    liveRef.current = {
-      x: live?.x ?? null,
-      y: live?.y ?? null,
-      scale: next,
-    };
+    // Growing must never push the panel/handle off the right or bottom
+    // edge: re-clamp the (previously fixed) anchor at the new scale.
+    const clamped = clampPositionWithinViewport(
+      { x: resize.baseX, y: resize.baseY },
+      next,
+      window.innerWidth,
+      window.innerHeight,
+      resize.unscaledHeight * next,
+      { x: resize.originX, y: resize.originY },
+    );
+    node.style.left = `${clamped.x}px`;
+    node.style.top = `${clamped.y}px`;
+    node.style.right = "auto";
+    liveRef.current = { x: clamped.x, y: clamped.y, scale: next };
   }, []);
 
   const finishResize = useCallback(
@@ -248,14 +271,18 @@ export function LifeStateWidget() {
       // offsetHeight is layout (pre-zoom) height; visual height follows zoom.
       // Persist from the live scale (single source), never from a zoomed rect.
       const liveScale = liveRef.current?.scale ?? resizeRef.current.startScale;
+      const livePos = liveRef.current;
       resizeRef.current = null;
       liveRef.current = null;
+      if (livePos && livePos.x !== null && livePos.y !== null) {
+        setPosition({ x: Math.round(livePos.x), y: Math.round(livePos.y) });
+      }
       setSize({
         width: widthForScale(liveScale),
         height: Math.max(1, Math.round(node.offsetHeight)),
       });
     },
-    [setSize],
+    [setPosition, setSize],
   );
 
   // Press-and-hold ANYWHERE on the panel (except the handle, which stops
@@ -297,6 +324,8 @@ export function LifeStateWidget() {
         baseY: base.y,
         scale,
         visualHeight: rect.height,
+        originX: opRect?.left ?? 0,
+        originY: opRect?.top ?? 0,
       };
     },
     [position],
@@ -312,12 +341,29 @@ export function LifeStateWidget() {
     if (!node) return;
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     const rect = node.getBoundingClientRect();
+    const scale = rect.width / LIFE_STATE_BASE_WIDTH;
+    const opRect = node.offsetParent instanceof Element
+      ? node.offsetParent.getBoundingClientRect()
+      : null;
+    const live = liveRef.current;
+    const base =
+      live && live.x !== null && live.y !== null
+        ? { x: live.x, y: live.y }
+        : (position ?? {
+          x: (rect.left - (opRect?.left ?? 0)) / scale,
+          y: (rect.top - (opRect?.top ?? 0)) / scale,
+        });
     resizeRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
-      startScale: rect.width / LIFE_STATE_BASE_WIDTH,
+      startScale: scale,
+      baseX: base.x,
+      baseY: base.y,
+      originX: opRect?.left ?? 0,
+      originY: opRect?.top ?? 0,
+      unscaledHeight: node.offsetHeight,
     };
-  }, []);
+  }, [position]);
 
   // Single shared move/up path: exactly one gesture (drag XOR resize) can
   // be active, and only its owning pointer drives it.
@@ -370,8 +416,10 @@ export function LifeStateWidget() {
       // Above the footer controls (z50): the widget is a user-draggable
       // overlay, and anything at or below z50 lets the footer swallow the
       // resize handle (and panel body) whenever the panel sits low on
-      // screen. Still far below toasts/modals.
-      zIndex={60}
+      // screen. Still far below toasts/modals. Exception: while the
+      // mobile sidebar drawer is open it drops to z20, below the drawer
+      // backdrop (25) and drawer (30), so it never floats over the menu.
+      zIndex={belowMobileDrawer ? 20 : 60}
       width={`${LIFE_STATE_BASE_WIDTH}px`}
       maxWidth="calc(100vw - 16px)"
       overflow="auto"

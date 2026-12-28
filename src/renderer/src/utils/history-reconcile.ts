@@ -153,6 +153,13 @@ export interface PendingEntry {
   requestId?: string;
   /** Stable logical-message id, when the chunk carried one. */
   msgId?: string;
+  /** Display metadata of the bubble (speaker + sent time + row type).
+   *  Without these a pending row re-applied during resync loses its
+   *  name/avatar/timestamp and falls back to the default speaker image. */
+  name?: string;
+  avatar?: string;
+  timestamp?: string;
+  type?: string;
 }
 
 export interface ReconcileResult {
@@ -194,6 +201,10 @@ export function clonePendingEntry(entry: PendingEntry): PendingEntry {
   };
   if (entry.requestId !== undefined) cloned.requestId = entry.requestId;
   if (entry.msgId !== undefined) cloned.msgId = entry.msgId;
+  if (entry.name !== undefined) cloned.name = entry.name;
+  if (entry.avatar !== undefined) cloned.avatar = entry.avatar;
+  if (entry.timestamp !== undefined) cloned.timestamp = entry.timestamp;
+  if (entry.type !== undefined) cloned.type = entry.type;
   return cloned;
 }
 
@@ -316,6 +327,10 @@ export function reconcileHistoryData(
       content: entry.content,
       requestId: entry.requestId,
       msgId: entry.msgId,
+      ...(entry.name !== undefined ? { name: entry.name } : {}),
+      ...(entry.avatar !== undefined ? { avatar: entry.avatar } : {}),
+      ...(entry.timestamp !== undefined ? { timestamp: entry.timestamp } : {}),
+      ...(entry.type !== undefined ? { type: entry.type } : {}),
     };
     const anchor = anchorAfter[pi];
     if (entry.role === 'human' && anchor !== null && anchor !== undefined) {

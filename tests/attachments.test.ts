@@ -8,8 +8,10 @@ import {
   estimateDataUrlBytes,
   formatFileSize,
   loadAttachmentEntries,
+  capCapturedImages,
   mergeAttachments,
   removeAttachment,
+  removeSentAttachments,
   validateAttachmentFile,
   __resetAttachmentSeqForTests,
 } from '../src/renderer/src/utils/attachments.ts';
@@ -227,4 +229,32 @@ test('REGRESSION (Android single-file report): one selection operation with '
   state = mergeAttachments(state, secondOp.loaded).merged;
   assert.deepEqual(state.map((e) => e.name), ['satu.png', 'dua.png', 'tiga.png']);
   assert.equal(new Set(state.map((e) => e.id)).size, 3);
+});
+
+test('removeSentAttachments clears sent entries but keeps ones added during send', () => {
+  const sentA = entry({ id: 'a' });
+  const sentB = entry({ id: 'b' });
+  const addedDuringSend = entry({ id: 'c' });
+  const current = [sentA, sentB, addedDuringSend];
+  assert.deepEqual(
+    removeSentAttachments(current, [sentA, sentB]).map((e) => e.id),
+    ['c'],
+  );
+  assert.deepEqual(removeSentAttachments(current, []), current);
+});
+
+test('capCapturedImages enforces the combined capture+upload cap, uploads win', () => {
+  const captures = [{ source: 'camera' }, { source: 'screen' }];
+  // 10 uploads already fill the cap: both captures are refused.
+  const full = capCapturedImages(captures, MAX_ATTACHMENTS_PER_MESSAGE);
+  assert.equal(full.captured.length, 0);
+  assert.equal(full.droppedCaptured.length, 2);
+  // 9 uploads: exactly one capture fits.
+  const one = capCapturedImages(captures, 9);
+  assert.equal(one.captured.length, 1);
+  assert.equal(one.droppedCaptured.length, 1);
+  // No uploads: captures pass through untouched.
+  const free = capCapturedImages(captures, 0);
+  assert.equal(free.captured.length, 2);
+  assert.equal(free.droppedCaptured.length, 0);
 });

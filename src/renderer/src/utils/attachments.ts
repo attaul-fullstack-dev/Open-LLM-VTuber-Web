@@ -134,6 +134,42 @@ export function mergeAttachments(
   return { merged, droppedByCount, droppedByTotal };
 }
 
+/**
+ * Drop exactly the entries that were sent, keeping anything attached
+ * while the send was in flight (those belong to the next message).
+ */
+export function removeSentAttachments(
+  current: AttachmentEntry[],
+  sent: AttachmentEntry[],
+): AttachmentEntry[] {
+  if (sent.length === 0) return current;
+  const sentIds = new Set(sent.map((e) => e.id));
+  return current.filter((e) => !sentIds.has(e.id));
+}
+
+export interface CombinedImagesResult<T> {
+  captured: T[];
+  /** Automatic captures refused because uploads already fill the cap. */
+  droppedCaptured: T[];
+}
+
+/**
+ * Enforce the backend per-message image cap across BOTH sources.
+ * Explicit user uploads win; automatic camera/screen captures are the
+ * ones trimmed, and the caller must surface the drop (never silent).
+ */
+export function capCapturedImages<T>(
+  captured: T[],
+  uploadCount: number,
+  max: number = MAX_ATTACHMENTS_PER_MESSAGE,
+): CombinedImagesResult<T> {
+  const room = Math.max(0, max - Math.max(0, uploadCount));
+  return {
+    captured: captured.slice(0, room),
+    droppedCaptured: captured.slice(room),
+  };
+}
+
 /** Remove one entry by id; everything else (including same-name twins) stays. */
 export function removeAttachment(
   prev: AttachmentEntry[],

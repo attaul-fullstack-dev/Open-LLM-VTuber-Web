@@ -178,6 +178,10 @@ export function clampUnscaledPosition(
   viewportWidth: number,
   viewportHeight: number,
   visualHeight: number,
+  // Visual (viewport) coordinates of the offsetParent origin. Position is
+  // container-relative, so ignoring a non-zero origin (e.g. the 440px
+  // desktop sidebar) lets the panel slide that far past the right edge.
+  origin: LifeStatePosition = { x: 0, y: 0 },
 ): LifeStatePosition {
   const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
   const vw =
@@ -188,18 +192,64 @@ export function clampUnscaledPosition(
     Number.isFinite(visualHeight) && visualHeight > 0
       ? visualHeight
       : 200 * s;
+  const ox = Number.isFinite(origin?.x) ? origin.x : 0;
+  const oy = Number.isFinite(origin?.y) ? origin.y : 0;
   const visualWidth = LIFE_STATE_BASE_WIDTH * s;
   return {
     x: Math.round(
       clampNumber(
         pos.x,
-        (LIFE_STATE_VISIBLE_STRIP - visualWidth) / s,
-        (vw - LIFE_STATE_VISIBLE_STRIP) / s,
+        (LIFE_STATE_VISIBLE_STRIP - visualWidth - ox) / s,
+        (vw - LIFE_STATE_VISIBLE_STRIP - ox) / s,
       ),
     ),
     y: Math.round(
-      clampNumber(pos.y, -(vhPx - LIFE_STATE_VISIBLE_STRIP) / s, (vh - LIFE_STATE_VISIBLE_STRIP) / s),
+      clampNumber(
+        pos.y,
+        (-(vhPx - LIFE_STATE_VISIBLE_STRIP) - oy) / s,
+        (vh - LIFE_STATE_VISIBLE_STRIP - oy) / s,
+      ),
     ),
+  };
+}
+
+/**
+ * Stronger clamp used after a resize: keep the WHOLE panel (including the
+ * bottom-right resize handle) inside the viewport whenever it fits, so
+ * growing the panel can never push the handle off-screen and strand it.
+ * Falls back to the visible-strip clamp when the panel is larger than
+ * the space right of/below the container origin.
+ */
+export function clampPositionWithinViewport(
+  pos: LifeStatePosition,
+  scale: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  visualHeight: number,
+  origin: LifeStatePosition = { x: 0, y: 0 },
+): LifeStatePosition {
+  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const vw =
+    Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1024;
+  const vh =
+    Number.isFinite(viewportHeight) && viewportHeight > 0 ? viewportHeight : 768;
+  const vhPx =
+    Number.isFinite(visualHeight) && visualHeight > 0
+      ? visualHeight
+      : 200 * s;
+  const ox = Number.isFinite(origin?.x) ? origin.x : 0;
+  const oy = Number.isFinite(origin?.y) ? origin.y : 0;
+  const visualWidth = LIFE_STATE_BASE_WIDTH * s;
+  const strip = clampUnscaledPosition(pos, s, vw, vh, vhPx, origin);
+  return {
+    x:
+      visualWidth <= vw - ox
+        ? Math.round(clampNumber(pos.x, -ox / s, (vw - visualWidth - ox) / s))
+        : strip.x,
+    y:
+      vhPx <= vh - oy
+        ? Math.round(clampNumber(pos.y, -oy / s, (vh - vhPx - oy) / s))
+        : strip.y,
   };
 }
 
@@ -305,25 +355,28 @@ function sanitizePreferences(raw: unknown): LifeStatePreferences {
           ? Math.round(rawSize.height)
           : LIFE_STATE_BASE_WIDTH,
     };
-    // Scale-aware viewport clamp so a reload never strands the panel
-    // off-screen, without remapping valid positions.
-    if (position && typeof window !== "undefined") {
-      const visualWidth = LIFE_STATE_BASE_WIDTH * scale;
-      const vw = window.innerWidth || 1024;
-      const vh = window.innerHeight || 768;
-      position = {
-        x: Math.round(
-          clampNumber(
-            position.x,
-            (LIFE_STATE_VISIBLE_STRIP - visualWidth) / scale,
-            (vw - LIFE_STATE_VISIBLE_STRIP) / scale,
-          ),
+  }
+  // Scale-aware viewport clamp so a reload never strands the panel
+  // off-screen, without remapping valid positions. Runs whether or not
+  // a size was persisted (scale 1 default): a position-only record from
+  // a larger screen must still be pulled back into this viewport.
+  if (position && typeof window !== "undefined") {
+    const scale = size ? scaleForWidth(size.width) : 1;
+    const visualWidth = LIFE_STATE_BASE_WIDTH * scale;
+    const vw = window.innerWidth || 1024;
+    const vh = window.innerHeight || 768;
+    position = {
+      x: Math.round(
+        clampNumber(
+          position.x,
+          (LIFE_STATE_VISIBLE_STRIP - visualWidth) / scale,
+          (vw - LIFE_STATE_VISIBLE_STRIP) / scale,
         ),
-        y: Math.round(
-          clampNumber(position.y, 0, (vh - LIFE_STATE_VISIBLE_STRIP) / scale),
-        ),
-      };
-    }
+      ),
+      y: Math.round(
+        clampNumber(position.y, 0, (vh - LIFE_STATE_VISIBLE_STRIP) / scale),
+      ),
+    };
   }
   return { enabled, position, size };
 }

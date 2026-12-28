@@ -147,3 +147,32 @@ test('applyHistoryData maps the identity and display fields through', () => {
     'applyHistoryData must map every server row through toChatRow',
   );
 });
+
+test('pending AI row resync preserves name/avatar/timestamp/type (R-14b)', () => {
+  const pending = [{
+    uid: 'h1',
+    id: 'a1',
+    role: 'ai' as const,
+    content: 'halo dari Mili',
+    requestId: 'turn-1',
+    msgId: 'm1',
+    name: 'Mili',
+    avatar: 'https://example.test/mili.png',
+    timestamp: '2026-12-28T04:00:00.000Z',
+    type: 'text',
+  }];
+  // Clone (the applyHistoryData hand-off) must be lossless...
+  const cloned = clonePendingEntry(pending[0]);
+  assert.deepEqual(cloned, pending[0]);
+  // ...and the row restored from an empty snapshot keeps every field, so
+  // the bubble does not fall back to the default speaker image.
+  const { messages, remaining } = reconcileHistoryData([], [cloned]);
+  const restored = messages.find((row) => row.id === 'a1');
+  assert.ok(restored, 'pending AI row must be re-applied');
+  assert.equal(restored.name, 'Mili');
+  assert.equal(restored.avatar, 'https://example.test/mili.png');
+  assert.equal(restored.timestamp, '2026-12-28T04:00:00.000Z');
+  assert.equal(restored.type, 'text');
+  assert.equal(remaining[0].name, 'Mili');
+  assert.equal(remaining[0].avatar, 'https://example.test/mili.png');
+});

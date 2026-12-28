@@ -22,16 +22,19 @@ const storage = new Map<string, string>();
 test('1. VoiceOutputStore initializes from localStorage persistence', () => {
   storage.clear();
   storage.set(VOICE_OUTPUT_ENABLED_KEY, 'false');
+  audioManager.setMuted(false);
   const store = new VoiceOutputStore();
 
   assert.equal(store.getSnapshot(), false);
   assert.equal(audioManager.isVoiceOutputEnabled(), false);
-  assert.equal(audioManager.isMuted(), true);
+  // Quick-mute is independent: voice OFF must not write it.
+  assert.equal(audioManager.isMuted(), false);
   assert.equal(audioManager.shouldSkipPlayback(), true);
 });
 
 test('2. Turning Voice OFF updates store, localStorage, audioManager, and sends WS toggle', () => {
   storage.clear();
+  audioManager.setMuted(false);
   const store = new VoiceOutputStore();
   const sentMessages: any[] = [];
   const sendMessage: SendMessageFn = (msg) => sentMessages.push(msg);
@@ -41,7 +44,7 @@ test('2. Turning Voice OFF updates store, localStorage, audioManager, and sends 
   assert.equal(store.getSnapshot(), false);
   assert.equal(window.localStorage.getItem(VOICE_OUTPUT_ENABLED_KEY), 'false');
   assert.equal(audioManager.isVoiceOutputEnabled(), false);
-  assert.equal(audioManager.isMuted(), true, 'Mute safeguard set when voice OFF');
+  assert.equal(audioManager.isMuted(), false, 'voice OFF must not overwrite quick-mute');
   assert.equal(audioManager.shouldSkipPlayback(), true);
   assert.deepEqual(sentMessages, [{ type: 'voice-output-toggle', enabled: false }]);
 });
@@ -149,11 +152,50 @@ test('8. Stale handshake protection: unprompted initial handshake enabled=true d
   assert.equal(store.getSnapshot(), false);
   assert.equal(storage.get(VOICE_OUTPUT_ENABLED_KEY), 'false');
   assert.equal(audioManager.isVoiceOutputEnabled(), false);
-  assert.equal(audioManager.isMuted(), true);
   assert.deepEqual(sent, [{ type: 'voice-output-toggle', enabled: false }]);
 
   // Now backend acknowledges and sends enabled=false
   store.onBackendConfirmed(false, sender);
   assert.equal(store.getSnapshot(), false);
   assert.equal(store.getBackendConfirmedSnapshot(), false);
+});
+
+test('9. Quick-mute independence: voice ON does not unmute, voice OFF does not mute', () => {
+  storage.clear();
+  // Persisted quick-mute ON, voice output ON.
+  audioManager.setMuted(true);
+  const store = new VoiceOutputStore();
+  assert.equal(audioManager.isMuted(), true, 'construct must not clear quick-mute');
+
+  store.setVoiceOutputEnabled(false);
+  assert.equal(audioManager.isMuted(), true);
+  assert.equal(storage.get('voiceMuted'), 'true', 'voice OFF must not write voiceMuted');
+
+  store.setVoiceOutputEnabled(true);
+  assert.equal(audioManager.isMuted(), true, 'voice ON must not unmute quick-mute');
+  assert.equal(audioManager.shouldSkipPlayback(), true, 'quick-mute still gates playback');
+  audioManager.setMuted(false);
+});
+
+test('10. Stale confirmation cannot overwrite a newer user toggle', () => {
+  storage.clear();
+  audioManager.setMuted(false);
+  const store = new VoiceOutputStore();
+  const sent: any[] = [];
+  const sender: SendMessageFn = (msg) => sent.push(msg);
+
+  // User toggles OFF then back ON before any confirmation arrives.
+  store.setVoiceOutputEnabled(false, sender);
+  store.setVoiceOutputEnabled(true, sender);
+  assert.equal(store.getSnapshot(), true);
+
+  // Confirmation for the older OFF toggle arrives: stale, must be ignored.
+  store.onBackendConfirmed(false, sender);
+  assert.equal(store.getSnapshot(), true, 'stale OFF confirmation must not flip state');
+  assert.equal(storage.get(VOICE_OUTPUT_ENABLED_KEY), 'true');
+
+  // Confirmation for the latest ON toggle applies normally.
+  store.onBackendConfirmed(true, sender);
+  assert.equal(store.getSnapshot(), true);
+  assert.equal(store.getBackendConfirmedSnapshot(), true);
 });

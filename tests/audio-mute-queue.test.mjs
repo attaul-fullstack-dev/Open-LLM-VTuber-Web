@@ -73,6 +73,43 @@ test('clearQueue drops pending tasks but lets a started task settle', async () =
   );
 });
 
+test('add-after-clear waits for the detached task to settle (no overlap)', async () => {
+  const queue = new TaskQueue(1);
+  const order = [];
+  let releaseFirst;
+  queue.addTask(
+    () =>
+      new Promise((resolve) => {
+        order.push('first-start');
+        releaseFirst = () => {
+          order.push('first-end');
+          resolve();
+        };
+      }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 5));
+
+  // Clear while the first task is still running, then add a new task:
+  // it must NOT start until the detached task settles.
+  queue.clearQueue();
+  queue.addTask(async () => {
+    order.push('second-start');
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(order, ['first-start'], 'second task must wait, not overlap');
+  assert.equal(queue.hasTask(), true, 'queued post-clear task keeps queue busy');
+
+  releaseFirst();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(
+    order,
+    ['first-start', 'first-end', 'second-start'],
+    'second task runs only after the detached task settles',
+  );
+  await queue.waitForCompletion();
+  assert.equal(queue.hasTask(), false);
+});
+
 // ---------------------------------------------------------------------------
 // Contract: every path that stops playback must also clear the queue.
 //

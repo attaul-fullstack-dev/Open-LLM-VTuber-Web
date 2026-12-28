@@ -97,6 +97,17 @@ export const useLive2DResize = ({
     const currentScale = lastScaleRef.current;
     const diff = clampedTargetScale - currentScale;
 
+    // Settled: snap to the target and STOP. Re-requesting RAF forever
+    // burned a frame callback (and applyScale) for the whole session
+    // after a single wheel tick.
+    if (Math.abs(diff) < 0.001) {
+      applyScale(clampedTargetScale);
+      lastScaleRef.current = clampedTargetScale;
+      isAnimatingRef.current = false;
+      animationFrameRef.current = undefined;
+      return;
+    }
+
     const newScale = currentScale + diff * EASING_FACTOR;
     applyScale(newScale);
     lastScaleRef.current = newScale;
