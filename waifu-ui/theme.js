@@ -1,3 +1,127 @@
+// Suspend only the Cubism Live2D render loop. React, audio and WebSockets keep running.
+(() => {
+  'use strict';
+  if (window.__waifuRenderControl) return;
+  const nativeRaf = window.requestAnimationFrame.bind(window);
+  const nativeCancel = window.cancelAnimationFrame.bind(window);
+  const classify = new WeakMap();
+  const pending = new Map();
+  let nextId = -1;
+  let frames = 0;
+
+  let mode = 'citlali';
+  try {
+    const saved = localStorage.getItem('waifu_avatar_mode');
+    if (saved === 'live2d' || saved === 'custom' || saved === 'citlali') mode = saved;
+    if (mode === 'custom' && !localStorage.getItem('waifu_avatar_custom_url')) mode = 'citlali';
+  } catch {}
+  if (!document.querySelector('script[src*="citlali/viewer.js"]')) mode = 'live2d';
+
+  const paused = () => mode !== 'live2d' || document.hidden;
+  function isLive2D(callback) {
+    if (typeof callback !== 'function') return false;
+    if (classify.has(callback)) return classify.get(callback);
+    let result = false;
+    try {
+      const source = Function.prototype.toString.call(callback);
+      result = source.length < 2000 &&
+        source.includes('LAppPal.updateTime') &&
+        source.includes('LAppPal.getDeltaTime') &&
+        source.includes('requestAnimationFrame');
+    } catch {}
+    classify.set(callback, result);
+    return result;
+  }
+
+  function schedule(id, entry) {
+    if (paused()) {
+      entry.native = null;
+      return;
+    }
+    entry.native = nativeRaf((timestamp) => {
+      if (!pending.has(id)) return;
+      entry.native = null;
+      if (paused()) return;
+      pending.delete(id);
+      frames++;
+      entry.callback.call(window, timestamp);
+    });
+  }
+
+  window.requestAnimationFrame = function (callback) {
+    if (!isLive2D(callback)) return nativeRaf(callback);
+    const id = nextId--;
+    const entry = { callback, native: null };
+    pending.set(id, entry);
+    schedule(id, entry);
+    return id;
+  };
+  window.cancelAnimationFrame = function (id) {
+    if (pending.has(id)) {
+      const entry = pending.get(id);
+      if (entry.native !== null) nativeCancel(entry.native);
+      pending.delete(id);
+      return;
+    }
+    if (id < 0) return;
+    nativeCancel(id);
+  };
+
+  const pixiPaused = new Set();
+  function sync() {
+    const stop = paused();
+    for (const [id, entry] of pending) {
+      if (stop && entry.native !== null) {
+        nativeCancel(entry.native);
+        entry.native = null;
+      } else if (!stop && entry.native === null) {
+        schedule(id, entry);
+      }
+    }
+    const pixi = window.PIXI;
+    if (pixi && pixi.Ticker) {
+      const tickers = [pixi.Ticker.shared, pixi.Ticker.system].filter(Boolean);
+      if (stop) {
+        for (const ticker of tickers) {
+          if (ticker.started) {
+            ticker.stop();
+            pixiPaused.add(ticker);
+          }
+        }
+      }
+    }
+    if (!stop) {
+      for (const ticker of pixiPaused) ticker.start();
+      pixiPaused.clear();
+    }
+  }
+
+  window.__waifuRenderControl = Object.freeze({
+    setMode(next) {
+      if (!['citlali', 'custom', 'live2d'].includes(next)) return;
+      mode = next;
+      sync();
+    },
+    getState() {
+      let scheduled = 0;
+      for (const entry of pending.values()) if (entry.native !== null) scheduled++;
+      return { mode, live2dPaused: paused(), live2dFrames: frames,
+        live2dScheduled: scheduled, live2dSuspended: pending.size - scheduled };
+    },
+  });
+  window.addEventListener('waifu-avatar-change', (event) => {
+    if (event.detail && event.detail.mode) window.__waifuRenderControl.setMode(event.detail.mode);
+  });
+  document.addEventListener('visibilitychange', sync);
+
+  // If the 3D viewer cannot start, restore the original Live2D avatar.
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      if (!window.__citlaliAvatar) window.__waifuRenderControl.setMode('live2d');
+    }, 15000);
+  }, { once: true });
+})();
+
 (() => {
   'use strict';
   const root = document.documentElement;
