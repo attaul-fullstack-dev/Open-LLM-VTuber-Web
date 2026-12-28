@@ -180,7 +180,7 @@ function AppContent(): JSX.Element {
               </Box>
               {/* Optional floating Life State observability overlay (Stage 7).
                   Absolute overlay only: never affects chat layout or sizing. */}
-              <LifeStateWidget />
+              <LifeStateWidget belowMobileDrawer={isMobile && showSidebar} />
               <Box
                 position="absolute"
                 bottom={isFooterCollapsed

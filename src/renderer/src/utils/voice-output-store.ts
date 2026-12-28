@@ -22,12 +22,20 @@ export class VoiceOutputStore {
   private listeners: Set<() => void> = new Set();
   private hasSyncedWithBackend: boolean = false;
   private lastSendMessageFn: SendMessageFn | null = null;
+  /**
+   * Values of toggles sent to the backend whose confirmation has not yet
+   * arrived, in send order. Backend confirmations echo toggles in order,
+   * so a confirmation that still has a NEWER toggle outstanding behind it
+   * is stale and must not overwrite the user's latest choice.
+   */
+  private pendingConfirmations: boolean[] = [];
 
   constructor() {
     this.enabled = loadVoiceOutputEnabled();
-    // Synchronize initial audioManager state immediately on store creation
+    // Synchronize initial audioManager state immediately on store creation.
+    // Quick-mute (`voiceMuted`) is an INDEPENDENT preference: voice output
+    // must never write it (shouldSkipPlayback already ORs both gates).
     audioManager.setVoiceOutputEnabled(this.enabled);
-    audioManager.setMuted(!this.enabled);
   }
 
   getSnapshot = (): boolean => {
@@ -70,9 +78,9 @@ export class VoiceOutputStore {
     this.enabled = enabled;
     saveVoiceOutputEnabled(enabled);
 
-    // Synchronize AudioManager master flag and quick mute safeguard
+    // Synchronize AudioManager master flag only; quick-mute stays untouched
+    // so turning voice output back ON cannot unmute a persisted quick mute.
     audioManager.setVoiceOutputEnabled(enabled);
-    audioManager.setMuted(!enabled);
 
     // Turning voice OFF: clear pending queues and cancel active playback
     if (!enabled) {
@@ -87,6 +95,7 @@ export class VoiceOutputStore {
     if (sendMessage) {
       try {
         sendMessage({ type: 'voice-output-toggle', enabled });
+        this.pendingConfirmations.push(enabled);
       } catch (err) {
         console.error('[VoiceOutputStore] Failed to send voice-output-toggle:', err);
       }
@@ -112,11 +121,23 @@ export class VoiceOutputStore {
       if (sender) {
         try {
           sender({ type: 'voice-output-toggle', enabled: false });
+          this.pendingConfirmations.push(false);
         } catch (err) {
           console.error('[VoiceOutputStore] Failed to re-assert voice-output-toggle:', err);
         }
       }
       return;
+    }
+
+    // Sequence guard: consume the oldest outstanding toggle. If a newer
+    // toggle is still awaiting its own confirmation, this confirmation
+    // belongs to the older one — applying it would resurrect a state the
+    // user already toggled away from.
+    if (this.pendingConfirmations.length > 0) {
+      this.pendingConfirmations.shift();
+      if (this.pendingConfirmations.length > 0) {
+        return;
+      }
     }
 
     this.hasSyncedWithBackend = true;
@@ -127,7 +148,6 @@ export class VoiceOutputStore {
       this.enabled = confirmedEnabled;
       saveVoiceOutputEnabled(confirmedEnabled);
       audioManager.setVoiceOutputEnabled(confirmedEnabled);
-      audioManager.setMuted(!confirmedEnabled);
       if (!confirmedEnabled) {
         audioManager.stopCurrentAudioAndLipSync();
         audioTaskQueue.clearQueue();
@@ -143,8 +163,12 @@ export class VoiceOutputStore {
   syncToBackend(sendMessage: SendMessageFn): void {
     this.lastSendMessageFn = sendMessage;
     this.hasSyncedWithBackend = false;
+    // New socket: confirmations for toggles sent on the old one will
+    // never arrive, so the sequence guard starts fresh from this sync.
+    this.pendingConfirmations = [];
     try {
       sendMessage({ type: 'voice-output-toggle', enabled: this.enabled });
+      this.pendingConfirmations.push(this.enabled);
     } catch (err) {
       console.error('[VoiceOutputStore] Failed to sync to backend:', err);
     }

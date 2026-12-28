@@ -17,6 +17,7 @@ import {
   clampLifeStatePosition,
   clampLifeStateScale,
   clampLifeStateSize,
+  clampPositionWithinViewport,
   clampUnscaledPosition,
   dragGeometryStep,
   loadLifeStatePreferences,
@@ -206,9 +207,11 @@ test("persist happens once per gesture end, never per move (J)", () => {
   );
   const setPositionCalls = widget.match(/[^a-zA-Z]setPosition\(/g) ?? [];
   const setSizeCalls = widget.match(/[^a-zA-Z]setSize\(/g) ?? [];
-  // Exactly one persist site each (finishDrag / finishResize); moves only
-  // touch live refs + DOM style, never storage.
-  assert.equal(setPositionCalls.length, 1);
+  // Persist sites only at gesture end: setPosition in finishDrag and in
+  // finishResize (resize re-clamps the anchor so the handle stays
+  // reachable, and that clamped position must persist); setSize in
+  // finishResize. Moves only touch live refs + DOM style, never storage.
+  assert.equal(setPositionCalls.length, 2);
   assert.equal(setSizeCalls.length, 1);
 });
 
@@ -270,7 +273,9 @@ test("scaled rects never feed style values (no teleport reads)", () => {
     "utf8",
   );
   const reads = widget.match(/getBoundingClientRect\(\)/g) ?? [];
-  assert.equal(reads.length, 3);
+  // Panel rect + offsetParent rect at drag start, same pair at resize
+  // start (resize now captures the anchor/origin for its re-clamp).
+  assert.equal(reads.length, 4);
   assert.ok(widget.includes("rect.width / LIFE_STATE_BASE_WIDTH"));
   assert.ok(widget.includes("offsetParent.getBoundingClientRect()"));
   assert.ok(widget.includes("(rect.left - opRect.left) / scale"));
@@ -469,4 +474,56 @@ test("inverse sequence: enlarge -> down -> shrink -> up", () => {
   panel.pointerMove(200, 100);
   panel.pointerUp();
   assert.ok(panel.persisted.y < downY, "dragged back up");
+});
+
+test("clampUnscaledPosition accounts for offsetParent origin (sidebar)", () => {
+  // Container starts at x=440 (desktop sidebar); viewport 1280 wide.
+  // Without origin the panel could sit at x=1200 container-relative =
+  // 1640 viewport, fully off-screen. With origin, max keeps 80px strip:
+  // (1280 - 80 - 440) / 1 = 760.
+  const clamped = clampUnscaledPosition(
+    { x: 1200, y: 900 },
+    1,
+    1280,
+    800,
+    300,
+    { x: 440, y: 0 },
+  );
+  assert.equal(clamped.x, 760);
+  assert.equal(clamped.y, 720);
+});
+
+test("load clamps position even when no size was persisted", () => {
+  storage.clear();
+  storage.set(
+    LIFE_STATE_PREF_KEY,
+    JSON.stringify({ enabled: true, position: { x: 5000, y: 5000 }, size: null }),
+  );
+  const loaded = loadLifeStatePreferences();
+  // Window stub is 1280x800, scale 1: x <= 1280-80, y <= 800-80.
+  assert.equal(loaded.position?.x, 1200);
+  assert.equal(loaded.position?.y, 720);
+  assert.equal(loaded.size, null);
+});
+
+test("clampPositionWithinViewport keeps handle inside after resize growth", () => {
+  // Panel anchored at x=900 (origin 440 => viewport left 1340 already
+  // past a 1280 viewport at scale 2, width 560): must pull back so the
+  // right edge (handle) is at the viewport edge: (1280-560-440)/2=140.
+  const clamped = clampPositionWithinViewport(
+    { x: 900, y: 600 },
+    2,
+    1280,
+    800,
+    600,
+    { x: 440, y: 0 },
+  );
+  assert.equal(clamped.x, 140);
+  // Bottom: (800-600-0)/2 = 100.
+  assert.equal(clamped.y, 100);
+  // Already-fitting position is untouched.
+  assert.deepEqual(
+    clampPositionWithinViewport({ x: 10, y: 20 }, 1, 1280, 800, 300, { x: 440, y: 0 }),
+    { x: 10, y: 20 },
+  );
 });

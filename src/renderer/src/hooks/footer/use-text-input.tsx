@@ -14,6 +14,8 @@ import { toaster } from '@/components/ui/toaster';
 import {
   AttachmentEntry,
   MAX_ATTACHMENTS_TOTAL_BYTES,
+  capCapturedImages,
+  removeSentAttachments,
   loadAttachmentEntries,
   mergeAttachments,
   removeAttachment as removeAttachmentEntry,
@@ -131,6 +133,16 @@ export function useTextInput() {
       } catch (error) {
         console.warn('Optional media capture failed; sending text without it.', error);
       }
+      // Backend caps images per message across BOTH sources; explicit
+      // uploads win and automatic captures are trimmed, loudly.
+      const capped = capCapturedImages(capturedImages, outgoingAttachments.length);
+      if (capped.droppedCaptured.length > 0) {
+        toaster.create({
+          title: t('error.attachmentCaptureSkipped'),
+          type: 'error',
+          duration: 3000,
+        });
+      }
       const sent = wsContext.sendMessage({
         type: 'text-input',
         text: messageText,
@@ -139,7 +151,7 @@ export function useTextInput() {
         // send lands before fetch-and-set-history completes.
         history_uid: currentHistoryUid,
         images: [
-          ...capturedImages,
+          ...capped.captured,
           // name/size travel for backend error messages and future
           // metadata; the model pipeline only consumes source/data/mime_type.
           ...outgoingAttachments.map((entry) => ({
@@ -167,6 +179,12 @@ export function useTextInput() {
         messageText,
         inputRef.current?.value,
       );
+      // Sent attachments are consumed in BOTH branches; anything attached
+      // during the send await stays for the next message. (The 'keep'
+      // branch used to leave sent attachments in place, so they resent.)
+      syncAttachments(
+        removeSentAttachments(uploadedRef.current, outgoingAttachments),
+      );
       if (postSend.action === 'keep') {
         setInputText(postSend.text);
         if (inputRef.current) inputRef.current.value = postSend.text;
@@ -174,7 +192,6 @@ export function useTextInput() {
       } else {
         setInputText('');
         if (inputRef.current) inputRef.current.value = '';
-        syncAttachments([]);
         // The message left the building: the persisted draft is stale now.
         // This is the ONLY place the draft is cleared — never on reconnect,
         // history reload, remount, or streaming events.

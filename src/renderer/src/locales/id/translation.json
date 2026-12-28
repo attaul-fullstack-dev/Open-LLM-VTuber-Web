@@ -265,6 +265,7 @@
     "attachmentLimitReached": "{{name}} dilewati: maksimal 10 lampiran per pesan",
     "attachmentReadFailed": "Tidak bisa membaca {{name}}; file dilewati",
     "attachmentTotalTooLarge": "{{name}} dilewati: total lampiran melebihi 10 MB",
-    "attachmentSendBlocked": "Total lampiran melebihi 10 MB; hapus sebagian file lalu kirim ulang"
+    "attachmentSendBlocked": "Total lampiran melebihi 10 MB; hapus sebagian file lalu kirim ulang",
+    "attachmentCaptureSkipped": "Tangkapan kamera/layar dilewati: maksimal 10 gambar per pesan"
   }
 }

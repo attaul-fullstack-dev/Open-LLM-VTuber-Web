@@ -839,6 +839,9 @@ function WebSocketHandler({ children }: { children: React.ReactNode }) {
           console.warn('Received incomplete tool_call_status message');
         }
         break;
+      case 'heartbeat-ack':
+        // Liveness reply to our periodic heartbeat; nothing to render.
+        break;
       case 'voice-output-state': {
         const enabled = Boolean((message as any).enabled);
         voiceOutputStore.onBackendConfirmed(enabled, wsService.sendMessage.bind(wsService));

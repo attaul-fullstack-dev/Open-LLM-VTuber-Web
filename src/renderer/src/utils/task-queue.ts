@@ -11,6 +11,18 @@ export class TaskQueue {
 
   private activeTasks = new Set<Promise<void>>();
 
+  /**
+   * Tasks detached by clearQueue() that have not settled yet. They no
+   * longer count as "busy" (clearQueue is the anti-wedge primitive:
+   * waitForCompletion must settle even if a stopped playback promise
+   * never does), but a task added AFTER the clear must not start until
+   * they settle — otherwise the new audio/lip-sync overlaps the old one
+   * that is still playing.
+   */
+  private detachedTasks = new Set<Promise<void>>();
+
+  private waitingForDetached = false;
+
   constructor(taskIntervalMs = 3000) {
     this.taskInterval = taskIntervalMs;
   }
@@ -22,36 +34,61 @@ export class TaskQueue {
 
   clearQueue() {
     this.queue = [];
+    for (const taskPromise of this.activeTasks) {
+      this.detachedTasks.add(taskPromise);
+      const forget = () => this.detachedTasks.delete(taskPromise);
+      taskPromise.then(forget, forget);
+    }
     this.activeTasks.clear();
     this.running = false;
   }
 
-  private async runNextTask() {
+  private runNextTask() {
     if (this.running || this.queue.length === 0) {
       if (this.queue.length === 0 && this.activeTasks.size === 0 && this.pendingComplete) {
         this.pendingComplete = false;
-        await new Promise(resolve => setTimeout(resolve, this.taskInterval));
       }
       return;
     }
 
-    this.running = true;
-    const task = this.queue.shift();
-    if (task) {
-      const taskPromise = task();
-      this.activeTasks.add(taskPromise);
+    if (this.detachedTasks.size > 0) {
+      // A cleared task is still settling; hold the new task until it
+      // finishes so playback never overlaps. One waiter at a time.
+      if (!this.waitingForDetached) {
+        this.waitingForDetached = true;
+        Promise.allSettled([...this.detachedTasks]).then(() => {
+          this.waitingForDetached = false;
+          this.runNextTask();
+        });
+      }
+      return;
+    }
 
+    const task = this.queue.shift();
+    if (!task) return;
+
+    this.running = true;
+    // Assigned synchronously by the IIFE below before finally can run;
+    // definite-assignment assertion for the self-reference in finally.
+    let taskPromise!: Promise<void>;
+    taskPromise = (async () => {
       try {
-        await taskPromise;
+        await task();
         await new Promise(resolve => setTimeout(resolve, this.taskInterval));
       } catch (error) {
         console.error('Task Queue Error', error);
       } finally {
         this.activeTasks.delete(taskPromise);
-        this.running = false;
-        this.runNextTask();
+        // Only the still-current run may flip `running` back off. A run
+        // detached by clearQueue must not mark the queue idle (or start
+        // the next task) underneath a newer run.
+        if (!this.detachedTasks.has(taskPromise)) {
+          this.running = false;
+          this.runNextTask();
+        }
       }
-    }
+    })();
+    this.activeTasks.add(taskPromise);
   }
 
   public hasTask(): boolean {
