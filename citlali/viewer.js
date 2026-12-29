@@ -607,14 +607,241 @@ const motionBridge = (() => {
   }
 
   return {
-    tick, trigger, interrupt,
+    tick, trigger, interrupt, receive,
     get current() { return current; },
     get queueLength() { return queue.length; },
     history,
   };
 })();
 
-function createCitlaliMotion(root) {
+
+function createMocapController(root, mixer) {
+  const manifestUrl = new URL('./citlali/motions/manifest.json', document.baseURI).href;
+  let manifest = null;
+  const clips = new Map();
+  const actions = new Map();
+  const loading = new Set();
+
+  let currentName = null;
+  let currentAction = null;
+  let currentKind = 'none'; // 'idle' | 'talking' | 'reaction' | 'none'
+  let clipElapsed = 0;
+  let clipSwitchAt = 0;
+  let lastIdle = null;
+  let lastTalk = null;
+  let activeReactionTag = null;
+  let activeReactionId = -1;
+  let fallbackProcedural = false;
+  let ready = false;
+  let builtinAction = null;
+
+  // Capture existing built-in Idle action if present on mixer
+  if (mixer && mixer._actions && mixer._actions.length) {
+    builtinAction = mixer._actions[0];
+  }
+
+  function loadClip(name) {
+    if (!name || clips.has(name) || loading.has(name) || !manifest) return Promise.resolve(clips.get(name) || null);
+    loading.add(name);
+    const url = new URL(name + '.json', new URL(manifest.baseUrl || './citlali/motions/', document.baseURI)).href;
+    return fetch(url)
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then((json) => {
+        const clip = THREE.AnimationClip.parse(json);
+        clip.uuid = 'mocap-' + name + '-' + Math.random().toString(36).slice(2);
+        clips.set(name, clip);
+        loading.delete(name);
+        return clip;
+      })
+      .catch((err) => {
+        console.warn('Mocap clip load failed:', name, err);
+        loading.delete(name);
+        return null;
+      });
+  }
+
+  function getAction(name) {
+    if (actions.has(name)) return actions.get(name);
+    const clip = clips.get(name);
+    if (!clip || !mixer) return null;
+    const action = mixer.clipAction(clip);
+    actions.set(name, action);
+    return action;
+  }
+
+  function crossfadeTo(name, kind, fadeSec = 0.65, loopMode = THREE.LoopRepeat) {
+    const next = getAction(name);
+    if (!next) return false;
+    if (currentAction === next && next.isRunning()) {
+      currentKind = kind;
+      return true;
+    }
+    next.enabled = true;
+    next.setLoop(loopMode, loopMode === THREE.LoopOnce ? 1 : Infinity);
+    next.clampWhenFinished = (loopMode === THREE.LoopOnce);
+    next.reset();
+    next.setEffectiveTimeScale(kind === 'idle' ? 0.92 : 1.0);
+    next.setEffectiveWeight(1);
+    next.play();
+
+    if (currentAction && currentAction !== next) {
+      currentAction.crossFadeTo(next, fadeSec, false);
+    } else if (builtinAction && builtinAction !== next) {
+      builtinAction.crossFadeTo(next, fadeSec, false);
+      builtinAction = null;
+    }
+    currentName = name;
+    currentAction = next;
+    currentKind = kind;
+    clipElapsed = 0;
+    const dur = next.getClip().duration || 3.0;
+    if (kind === 'idle') {
+      // Play 1-2 loops of shorter idles or 1 loop of longer idles before smoothly switching
+      const loops = dur < 2.2 ? 2 : 1;
+      clipSwitchAt = Math.max(2.6, Math.min(4.8, dur * loops - fadeSec * 0.5));
+    } else if (kind === 'talking') {
+      clipSwitchAt = Math.max(2.6, dur - fadeSec * 0.5);
+    } else {
+      clipSwitchAt = Math.max(1.5, dur - fadeSec * 0.5);
+    }
+    fallbackProcedural = false;
+    return true;
+  }
+
+  function pickRandom(list, last) {
+    if (!list || !list.length) return null;
+    const loaded = list.filter((n) => clips.has(n));
+    const pool = loaded.length ? loaded : list;
+    if (pool.length === 1) return pool[0];
+    const choices = pool.filter((n) => n !== last);
+    return choices[Math.floor(Math.random() * choices.length)] || pool[0];
+  }
+
+  // Bootstrap manifest and preload idle + talking clips, lazy-load reactions
+  fetch(manifestUrl)
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(async (m) => {
+      manifest = m;
+      const idleList = m.idle || [];
+      const talkList = m.talking || [];
+      // Load first idle clip immediately so avatar switches right away
+      if (idleList.length) {
+        const first = await loadClip(idleList[0]);
+        if (first) {
+          ready = true;
+          lastIdle = idleList[0];
+          crossfadeTo(idleList[0], 'idle', 0.6, THREE.LoopRepeat);
+        }
+      }
+      // Preload remaining idle & talking clips in background
+      Promise.all([...idleList.slice(1), ...talkList].map((n) => loadClip(n))).catch(() => {});
+      // Preload unique reaction clips lazily in small batches
+      const reactNames = [...new Set(Object.values(m.reactions || {}))];
+      setTimeout(() => {
+        reactNames.forEach((n) => loadClip(n));
+      }, 400);
+    })
+    .catch((err) => {
+      console.warn('Mocap manifest load failed, using procedural fallback:', err);
+    });
+
+  function update(dt, info) {
+    if (!manifest || !ready) return;
+    clipElapsed += dt;
+    const { emotion, active, speaking, state } = info;
+    const reactMap = manifest.reactions || {};
+    const stateId = state ? state.id : -1;
+
+    // 1. Reaction clip triggered by Groq emotion/action tag
+    const wantReaction = active && emotion && emotion !== 'neutral' && emotion !== 'smile' && emotion !== 'explain';
+    if (wantReaction) {
+      const mapped = reactMap[emotion];
+      if (mapped) {
+        if (stateId !== activeReactionId || activeReactionTag !== emotion) {
+          activeReactionId = stateId;
+          activeReactionTag = emotion;
+          if (clips.has(mapped)) {
+            crossfadeTo(mapped, 'reaction', 0.45, THREE.LoopOnce);
+          } else {
+            loadClip(mapped).then((c) => {
+              if (c && activeReactionId === stateId) crossfadeTo(mapped, 'reaction', 0.45, THREE.LoopOnce);
+            });
+          }
+        }
+        // If reaction clip finished and still speaking, transition into talking clip!
+        if (currentKind === 'reaction' && clipElapsed >= clipSwitchAt) {
+          if (speaking && manifest.talking && manifest.talking.length) {
+            const nextTalk = pickRandom(manifest.talking, lastTalk);
+            if (nextTalk && clips.has(nextTalk)) {
+              lastTalk = nextTalk;
+              crossfadeTo(nextTalk, 'talking', 0.55, THREE.LoopRepeat);
+            }
+          } else if (!state || !state.manual) {
+            const nextIdle = pickRandom(manifest.idle, lastIdle);
+            if (nextIdle && clips.has(nextIdle)) {
+              lastIdle = nextIdle;
+              crossfadeTo(nextIdle, 'idle', 0.65, THREE.LoopRepeat);
+            }
+          }
+        }
+        return;
+      } else if (Object.keys(reactMap).length > 0) {
+        // Explicit tag with no mocap clip -> allow procedural fallback
+        fallbackProcedural = true;
+        return;
+      }
+    } else {
+      activeReactionTag = null;
+      activeReactionId = -1;
+      fallbackProcedural = false;
+    }
+
+    // 2. Talking gesture clips while TTS audio is playing
+    if (speaking && manifest.talking && manifest.talking.length) {
+      if (currentKind !== 'talking' || clipElapsed >= clipSwitchAt) {
+        const nextTalk = pickRandom(manifest.talking, lastTalk);
+        if (nextTalk && clips.has(nextTalk)) {
+          lastTalk = nextTalk;
+          crossfadeTo(nextTalk, 'talking', 0.55, THREE.LoopRepeat);
+        }
+      }
+      return;
+    }
+
+    // 3. Natural idle rotation (random, no immediate repeats, smooth crossfade)
+    if (currentKind !== 'idle' || clipElapsed >= clipSwitchAt) {
+      const nextIdle = pickRandom(manifest.idle, lastIdle);
+      if (nextIdle && clips.has(nextIdle)) {
+        lastIdle = nextIdle;
+        crossfadeTo(nextIdle, 'idle', 0.70, THREE.LoopRepeat);
+      }
+    }
+  }
+
+  function playClip(name, fadeSec = 0.45, loop = false) {
+    return loadClip(name).then((c) => {
+      if (!c) return false;
+      return crossfadeTo(name, loop ? 'idle' : 'reaction', fadeSec, loop ? THREE.LoopRepeat : THREE.LoopOnce);
+    });
+  }
+
+  return {
+    update,
+    playClip,
+    isDrivingBody: () => ready && Boolean(currentAction) && !fallbackProcedural,
+    getState: () => ({
+      ready,
+      currentName,
+      currentKind,
+      clipElapsed: +clipElapsed.toFixed(2),
+      clipSwitchAt: +clipSwitchAt.toFixed(2),
+      loadedClips: [...clips.keys()],
+      fallbackProcedural,
+    }),
+  };
+}
+
+function createCitlaliMotion(root, mocap) {
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
   const lerp = (a, b, t) => a + (b - a) * t;
   const smooth = (t) => {
@@ -1623,6 +1850,22 @@ function createCitlaliMotion(root) {
     const lagged = gazeTrail[0];
     const headLagX = freeIdle ? lagged.x : gx, headLagY = freeIdle ? lagged.y : gy;
 
+    if (mocap) {
+      mocap.update(dt, { emotion, active, speaking, volume, state });
+      if (mocap.isDrivingBody()) {
+        // Layer eye bone glances and subtle speech-rhythm head accent on top of real human mocap!
+        const gazeLimitX = clamp(gx, -1.15, 1.15), gazeLimitY = clamp(gy, -1, 1);
+        rotate('両目', -gazeLimitY * 3.5, gazeLimitX * 6, 0);
+        rotate('左目', -gazeLimitY * 3.5, gazeLimitX * 6, 0);
+        rotate('右目', -gazeLimitY * 3.5, gazeLimitX * 6, 0);
+        if (speaking && volume > 0.02) {
+          const spAccent = spring('mocapSpeechAccent', volume * 3.2, dt, 10);
+          rotate('頭', spAccent * Math.sin(talkTime * 4.2), spAccent * 0.6 * Math.sin(talkTime * 2.1), spAccent * 0.7 * Math.sin(talkTime * 2.7));
+        }
+        return;
+      }
+    }
+
     // Smooth gesture envelopes with zero velocity at both ends.
     let nod = 0, neckNod = 0, shake = 0, neckShake = 0;
     if (state && (state.emotion === 'nod' || state.emotion === 'shake')) {
@@ -2323,6 +2566,7 @@ body > canvas:not(#citlali-canvas) {
   let motionErrorReported = false;
 
   window.__citlaliMotion = {
+    receive(ev) { return motionBridge.receive(ev); },
     trigger(emotion, durationMs) {
       if (mode !== 'citlali' || !citlaliMotion) return false;
       return motionBridge.trigger(emotion, durationMs);
@@ -2600,7 +2844,9 @@ body > canvas:not(#citlali-canvas) {
     }));
     if (next.descriptor.kind === 'citlali') {
       try {
-        citlaliMotion = createCitlaliMotion(next.root);
+        const citlaliMocap = createMocapController(next.root, mixer);
+        window.__citlaliMocap = citlaliMocap;
+        citlaliMotion = createCitlaliMotion(next.root, citlaliMocap);
       } catch (err) {
         console.error('Citlali motion initialization failed', err);
         citlaliMotion = null;
