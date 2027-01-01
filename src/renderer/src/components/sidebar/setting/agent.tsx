@@ -25,6 +25,7 @@ import {
   resolveAttachmentDeleteOutcome,
 } from '@/utils/attachment-memory-status';
 import { planMemoryFetch } from '@/utils/memory-fetch-plan';
+import { isPeerMemoryInvalidation } from '@/utils/memory-refresh-events';
 import type {
   AttachmentDeleteResult,
   AttachmentMemoryRecord,
@@ -104,7 +105,8 @@ function Agent({ onSave, onCancel }: AgentProps): JSX.Element {
         });
         episodicCursorRef.current = message.next_cursor ?? null;
       } else if (
-        message.type === 'character-memory-deleted'
+        isPeerMemoryInvalidation(message.type)
+        || message.type === 'character-memory-deleted'
         || message.type === 'character-memory-reset'
         || message.type === 'character-state-reset'
         || message.type === 'episodic-event-deleted'

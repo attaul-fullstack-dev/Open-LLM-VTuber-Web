@@ -4,6 +4,7 @@ import {
   FiSettings, FiClock, FiPlus, FiChevronLeft, FiUsers, FiLayers
 } from 'react-icons/fi';
 import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { sidebarStyles } from './sidebar-styles';
 import SettingUI from './setting/setting-ui';
 import ChatHistoryPanel from './chat-history-panel';
@@ -87,31 +88,34 @@ const ModeMenu = memo(({ setMode, currentMode, isElectron }: {
 
 ModeMenu.displayName = 'ModeMenu';
 
-const HeaderButtons = memo(({ onSettingsOpen, onNewHistory, setMode, currentMode, isElectron }: HeaderButtonsProps) => (
+const HeaderButtons = memo(({ onSettingsOpen, onNewHistory, setMode, currentMode, isElectron }: HeaderButtonsProps) => {
+  const { t } = useTranslation();
+  return (
   <Box display="flex" gap={{ base: 2, lg: 1 }}>
-    <Button onClick={onSettingsOpen} {...sidebarStyles.sidebar.headerButton}>
+    <Button aria-label={t('common.settings')} onClick={onSettingsOpen} {...sidebarStyles.sidebar.headerButton}>
       <FiSettings />
     </Button>
 
     <GroupDrawer>
-      <Button {...sidebarStyles.sidebar.headerButton}>
+      <Button aria-label={t('group.management')} {...sidebarStyles.sidebar.headerButton}>
         <FiUsers />
       </Button>
     </GroupDrawer>
 
     <HistoryDrawer>
-      <Button {...sidebarStyles.sidebar.headerButton}>
+      <Button aria-label={t('history.chatHistoryList')} {...sidebarStyles.sidebar.headerButton}>
         <FiClock />
       </Button>
     </HistoryDrawer>
 
-    <Button onClick={onNewHistory} {...sidebarStyles.sidebar.headerButton}>
+    <Button aria-label={t('history.newChat')} onClick={onNewHistory} {...sidebarStyles.sidebar.headerButton}>
       <FiPlus />
     </Button>
 
     <ModeMenu setMode={setMode} currentMode={currentMode} isElectron={isElectron} />
   </Box>
-));
+  );
+});
 
 HeaderButtons.displayName = 'HeaderButtons';
 
