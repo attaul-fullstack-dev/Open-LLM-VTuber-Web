@@ -1,33 +1,42 @@
 <!doctype html>
-<html>
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#07111f" />
+    <meta name="theme-color" content="#161616" />
     <style>
-      html, body, #root {
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        background: #07111f;
-        color-scheme: dark;
-      }
+      html, body, #root { width:100%; height:100%; margin:0; background:#161616; color-scheme:dark; }
     </style>
     <title>Open-LLM-Vtuber</title>
-    <script type="module" crossorigin src="./assets/main-B7c_HcwI.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/main-NVZVt9Dt.css">
-    <!-- citlali:start (remove this block to restore the Live2D character) -->
+    <!-- Satu halaman untuk semua model: aplikasi React yang sama selalu
+         dimuat. Mode Live2D tidak memuat Three.js/Citlali sama sekali.
+         Mode 3D memuat viewer Citlali malas di halaman yang sama ini;
+         loop render Live2D dijeda oleh waifu-ui/theme.js. Ganti model
+         hanya lewat Settings -> Mode Avatar. -->
     <script type="importmap">
       { "imports": { "three": "./citlali/vendor/three.module.js", "three/addons/": "./citlali/vendor/addons/" } }
     </script>
-    <script type="module" src="./citlali/viewer.js?v=anime-v4"></script>
-    <!-- citlali:end -->
-    <!-- waifu-ui:start -->
-    <link rel="stylesheet" href="./waifu-ui/theme.css?v=5">
-    <script src="./waifu-ui/theme.js?v=5"></script>
-    <!-- waifu-ui:end -->
+    <link rel="stylesheet" crossorigin href="./assets/main-NVZVt9Dt.css">
+    <link rel="stylesheet" href="./waifu-ui/theme.css?v=7">
+    <script src="./waifu-ui/theme.js?v=7"></script>
+    <script>
+      (() => {
+        let mode = 'live2d';
+        try {
+          const saved = localStorage.getItem('waifu_avatar_mode');
+          if (saved === 'citlali' || saved === 'custom') mode = saved;
+        } catch (e) {}
+        window.__waifuMode = mode;
+        if (mode !== 'live2d') {
+          const viewer = document.createElement('script');
+          viewer.type = 'module';
+          viewer.src = './citlali/viewer.js?v=anime-v5';
+          document.head.appendChild(viewer);
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/main-B7c_HcwI.js"></script>
   </head>
-
   <body>
     <div id="root"></div>
   </body>

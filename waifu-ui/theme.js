@@ -15,7 +15,6 @@
     if (saved === 'live2d' || saved === 'custom' || saved === 'citlali') mode = saved;
     if (mode === 'custom' && !localStorage.getItem('waifu_avatar_custom_url')) mode = 'citlali';
   } catch {}
-  if (!document.querySelector('script[src*="citlali/viewer.js"]')) mode = 'live2d';
 
   const paused = () => mode !== 'live2d' || document.hidden;
   function isLive2D(callback) {
@@ -117,7 +116,7 @@
   // If the 3D viewer cannot start, restore the original Live2D avatar.
   window.addEventListener('load', () => {
     setTimeout(() => {
-      if (!window.__citlaliAvatar) window.__waifuRenderControl.setMode('live2d');
+      if (mode !== 'live2d' && !window.__citlaliAvatar) window.__waifuRenderControl.setMode('live2d');
     }, 15000);
   }, { once: true });
 })();
@@ -314,7 +313,13 @@
     for (const button of $$('[data-avatar-mode]', el)) {
       button.addEventListener('click', () => {
         const c = controller();
-        if (!c) return;
+        if (!c) {
+          // Satu tempat: simpan mode, muat ulang halaman yang sama.
+          // Renderer lama dibuang browser, yang baru saja yang dimuat.
+          try { localStorage.setItem('waifu_avatar_mode', button.dataset.avatarMode); } catch (e) {}
+          location.reload();
+          return;
+        }
         avatarLocalError = '';
         const mode = button.dataset.avatarMode;
         if (mode === 'custom') {
@@ -374,18 +379,18 @@
     if (!avatarUI) return;
     const c = window.__citlaliAvatar;
     const state = c ? c.getState() : null;
-    const mode = state ? (state.pendingMode || state.mode) : 'citlali';
+    const mode = state ? (state.pendingMode || state.mode) : 'live2d';
     const selected = avatarCustomOpen ? 'custom' : mode;
     for (const b of $$('[data-avatar-mode]', avatarUI)) {
       const pressed = String(b.dataset.avatarMode === selected);
       if (b.getAttribute('aria-pressed') !== pressed) b.setAttribute('aria-pressed', pressed);
-      if (b.disabled !== !c) b.disabled = !c;
+      if (b.disabled) b.disabled = false;
     }
     const custom = $('.wu-avatar-custom', avatarUI);
     const hide = selected !== 'custom';
     if (custom.hidden !== hide) custom.hidden = hide;
 
-    let text = 'Avatar belum siap.';
+    let text = c ? 'Avatar belum siap.' : 'Aktif: Live2D (Mili)';
     const error = avatarLocalError || (state && state.error);
     if (error) text = error;
     else if (state && state.loading) text = 'Memuat model 3D…';
